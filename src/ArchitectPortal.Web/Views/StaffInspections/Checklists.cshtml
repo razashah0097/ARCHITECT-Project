@@ -1,14 +1,64 @@
 @model List<InspectionStage>
-@{ ViewData["Title"] = "Inspection checklists"; var edit = User.Is(StaffRole.StructuralEngineer, StaffRole.SystemAdministrator); var next = (Model.Count == 0 ? 0 : Model.Max(s => s.SortOrder)) + 10; }
+@{
+    ViewData["Title"] = "Inspection checklists";
+    var edit = User.Is(StaffRole.StructuralEngineer, StaffRole.SystemAdministrator);
+    var next = (Model.Count == 0 ? 0 : Model.Max(s => s.SortOrder)) + 10;
+}
+
 <h1 class="h4 mb-1">Inspection checklists</h1>
-<p>These stages and checks start from the quality SOP proposal. The structural engineer should review them before the first real visit.</p>
-@foreach (var s in edit ? Model.Append(new InspectionStage { Name = "", SortOrder = next }) : Model)
+<p>
+    These stages and checks start from the quality SOP proposal. The structural engineer should review them
+    before the first real visit.
+</p>
+@foreach (var stage in edit ? Model.Append(new InspectionStage { Name = "", SortOrder = next }) : Model)
 {
-    <div class="card"><details><summary class="card-body"><strong>@(s.Id == 0 ? "Add a stage" : s.Name)</strong>@if (s.Id != 0) { <span class="text-muted"> @s.Items.Count checks@(s.Active ? "" : ", not in use")</span> }</summary>
-        <form method="post" action="/staff/inspection-stages/save" class="card-body pt-0">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@s.Id" /><fieldset disabled="@(!edit)">
-            <div class="field-grid"><label>Stage<input name="name" value="@s.Name" class="form-control" maxlength="200" required /></label><label>Order<input name="sortOrder" type="number" value="@s.SortOrder" class="form-control" /></label></div>
-            <label class="form-label mt-1" for="sc-@s.Id">What the visit covers</label><textarea id="sc-@s.Id" name="scope" class="form-control" rows="2" maxlength="1000">@s.Scope</textarea>
-            <label class="form-label mt-1" for="it-@s.Id">Checks, one on each line</label><textarea id="it-@s.Id" name="items" class="form-control" rows="6" required>@string.Join("\n", s.Items.OrderBy(x => x.SortOrder).Select(x => x.Text))</textarea>
-            <label class="form-check my-1"><input type="checkbox" class="form-check-input" name="active" value="true" checked="@s.Active" /> In use</label>
-            @if (edit) { <button class="btn btn-primary">Save</button> }</fieldset></form></details></div>
+    <div class="card">
+        <details>
+            <summary class="card-body">
+                <strong>@(stage.Id == 0 ? "Add a stage" : stage.Name)</strong>
+                @if (stage.Id != 0)
+                {
+                    <span class="text-muted"> @stage.Items.Count checks@(stage.Active ? "" : ", not in use")</span>
+                }
+            </summary>
+            <form method="post" action="/staff/inspection-stages/save" class="card-body pt-0">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="id" value="@stage.Id" />
+                <fieldset disabled="@(!edit)">
+                    <div class="field-grid">
+                        <label>
+                            Stage
+                            <input
+                                name="name"
+                                value="@stage.Name"
+                                class="form-control"
+                                maxlength="200"
+                                required />
+                        </label>
+                        <label>
+                            Order
+                            <input name="sortOrder" type="number" value="@stage.SortOrder" class="form-control" />
+                        </label>
+                    </div>
+                    <label class="form-label mt-1" for="sc-@stage.Id">What the visit covers</label>
+                    <textarea id="sc-@stage.Id" name="scope" class="form-control" rows="2" maxlength="1000">@stage.Scope</textarea>
+                    <label class="form-label mt-1" for="it-@stage.Id">Checks, one on each line</label>
+                    <textarea id="it-@stage.Id" name="items" class="form-control" rows="6" required>@string.Join("\n", stage.Items.OrderBy(x => x.SortOrder).Select(x => x.Text))</textarea>
+                    <label class="form-check my-1">
+                        <input
+                            type="checkbox"
+                            class="form-check-input"
+                            name="active"
+                            value="true"
+                            checked="@stage.Active" />
+                        In use
+                    </label>
+                    @if (edit)
+                    {
+                        <button class="btn btn-primary">Save</button>
+                    }
+                </fieldset>
+            </form>
+        </details>
+    </div>
 }

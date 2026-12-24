@@ -1,19 +1,41 @@
 @model MessagesModel
-@{ var files = Model.Customer ? "/portal/files/" : "/staff/files/"; }
+@{
+    var files = Model.Customer ? "/portal/files/" : "/staff/files/";
+}
+
 <div class="chat-list" id="messages" data-live>
-    @if (Model.Request.Messages.Count == 0) { <p class="text-muted mb-0">No messages yet.</p> }
-    @foreach (var m in Model.Request.Messages.OrderBy(m => m.Id))
+    @if (Model.Request.Messages.Count == 0)
     {
-        var own = (m.SenderType == SenderType.Customer) == Model.Customer;
-        <div class="chat-item @(own ? "own" : "") @(m.Kind == MessageKind.InformationRequest && m.AnsweredUtc == null ? "open-question" : "")">
+        <p class="text-muted mb-0">No messages yet.</p>
+    }
+    @foreach (var message in Model.Request.Messages.OrderBy(message => message.Id))
+    {
+        var own = (message.SenderType == SenderType.Customer) == Model.Customer;
+        <div class="chat-item @(own ? "own" : "") @(message.Kind == MessageKind.InformationRequest && message.AnsweredUtc == null ? "open-question" : "")">
             <div class="small text-muted">
-                @(own && Model.Customer ? "You" : m.SenderName), @Show.Time(m.SentUtc)
-                @if (m.Kind == MessageKind.InformationRequest) { <span class="badge rounded-pill badge-light-@(m.AnsweredUtc == null ? "warning" : "success")">@(m.AnsweredUtc == null ? "Needs an answer" : "Answered")</span> }
-                @if (m.Kind == MessageKind.AdditionalInformation) { <span class="badge rounded-pill badge-light-info">Additional information</span> }
+                @(own && Model.Customer ? "You" : message.SenderName), @Show.Time(message.SentUtc)
+                @if (message.Kind == MessageKind.InformationRequest)
+                {
+                    <span class="badge rounded-pill badge-light-@(message.AnsweredUtc == null ? "warning" : "success")">
+                        @(message.AnsweredUtc == null ? "Needs an answer" : "Answered")
+                    </span>
+                }
+                @if (message.Kind == MessageKind.AdditionalInformation)
+                {
+                    <span class="badge rounded-pill badge-light-info">Additional information</span>
+                }
             </div>
-            @if (m.ReplyTo != null) { <blockquote class="chat-quote">@m.ReplyTo.Body</blockquote> }
-            <div class="chat-text">@m.Body</div>
-            @if (m.Attachment != null) { <a href="@files@m.Attachment.Id"><i data-feather="paperclip"></i> @m.Attachment.OriginalName</a> }
+            @if (message.ReplyTo != null)
+            {
+                <blockquote class="chat-quote">@message.ReplyTo.Body</blockquote>
+            }
+            <div class="chat-text">@message.Body</div>
+            @if (message.Attachment != null)
+            {
+                <a href="@files@message.Attachment.Id">
+                    <i data-feather="paperclip"></i> @message.Attachment.OriginalName
+                </a>
+            }
         </div>
     }
 </div>

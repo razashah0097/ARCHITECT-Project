@@ -9,9 +9,11 @@ public abstract class CustomerDetails
     public required string Block { get; set; }
     public required string Cnic { get; set; }
     public required string CustomerName { get; set; }
+
     /// <summary>The mobile number that sign-in codes go to.</summary>
     public string? ContactNo { get; set; }
     public string? RegistrationNo { get; set; }
+
     /// <summary>Son of, wife of or father of.</summary>
     public string? GuardianName { get; set; }
     public string? PhoneNo { get; set; }
@@ -21,6 +23,7 @@ public abstract class CustomerDetails
     public string? City { get; set; }
     public string? TemporaryAddress { get; set; }
     public string? PermanentAddress { get; set; }
+
     /// <summary>Empty for a customer who signs in only with plot, block, CNIC and a code.</summary>
     public string? UserName { get; set; }
     public string? PasswordHash { get; set; }
@@ -31,12 +34,14 @@ public class PortalAccount : CustomerDetails
     public int Id { get; set; }
     public AccountSource Source { get; set; } = AccountSource.Payment;
     public bool Blocked { get; set; }
+
     /// <summary>Signs out existing customer sessions when it changes.</summary>
     public string SecurityStamp { get; set; } = Guid.NewGuid().ToString("N");
     public bool MustChangePassword { get; set; }
     public int FailedLogins { get; set; }
     public DateTime? LockedUntilUtc { get; set; }
     public DateTime EligibleUtc { get; set; }
+
     /// <summary>First successful sign-in.</summary>
     public DateTime? ActivatedUtc { get; set; }
     public DateTime? LastLoginUtc { get; set; }

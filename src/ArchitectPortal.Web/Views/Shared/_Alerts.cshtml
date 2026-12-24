@@ -1,8 +1,17 @@
-@if (TempData["Success"] is string ok) { <div class="alert alert-success" role="status"><i data-feather="check-circle"></i> @ok</div> }
-@if (TempData["Error"] is string bad) { <div class="alert alert-danger" role="alert"><i data-feather="alert-circle"></i> @bad</div> }
+@if (TempData["Success"] is string ok)
+{
+    <div class="alert alert-success" role="status"><i data-feather="check-circle"></i> @ok</div>
+}
+@if (TempData["Error"] is string bad)
+{
+    <div class="alert alert-danger" role="alert"><i data-feather="alert-circle"></i> @bad</div>
+}
 @if (!ViewData.ModelState.IsValid)
 {
     <div class="alert alert-danger" role="alert">
-        @foreach (var e in ViewData.ModelState.Values.SelectMany(v => v.Errors)) { <div>@e.ErrorMessage</div> }
+        @foreach (var error in ViewData.ModelState.Values.SelectMany(v => v.Errors))
+        {
+            <div>@error.ErrorMessage</div>
+        }
     </div>
 }

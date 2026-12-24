@@ -1,30 +1,131 @@
 @model CustomerListPage
-@{ ViewData["Title"] = "Customers"; }
-<div class="page-head"><h1 class="h4">Customers</h1>
-    @if (User.Is(StaffRole.ArchitectDepartment, StaffRole.SystemAdministrator)) { <a class="btn btn-primary" href="/staff/customers/new"><i data-feather="plus"></i> Create account</a> }</div>
+@{
+    ViewData["Title"] = "Customers";
+
+    string OpenedBy(AccountSource source)
+    {
+        return source switch
+        {
+            AccountSource.Payment => "Payment",
+            AccountSource.Staff => "Staff",
+            _ => "Sign-up",
+        };
+    }
+}
+
+<div class="page-head">
+    <h1 class="h4">Customers</h1>
+    @if (User.Is(StaffRole.ArchitectDepartment, StaffRole.SystemAdministrator))
+    {
+        <a class="btn btn-primary" href="/staff/customers/new"><i data-feather="plus"></i> Create account</a>
+    }
+</div>
 <ul class="nav nav-tabs">
-    <li class="nav-item"><a class="nav-link @(Model.ShowAccounts ? "" : "active")" href="/staff/customers">Sign-ups @if (Model.Waiting > 0) { <span class="badge rounded-pill badge-light-warning ms-50">@Model.Waiting to check</span> }</a></li>
-    <li class="nav-item"><a class="nav-link @(Model.ShowAccounts ? "active" : "")" href="/staff/customers?accounts=true">Accounts</a></li>
+    <li class="nav-item">
+        <a class="nav-link @(Model.ShowAccounts ? "" : "active")" href="/staff/customers">
+            Sign-ups
+            @if (Model.Waiting > 0)
+            {
+                <span class="badge rounded-pill badge-light-warning ms-50">@Model.Waiting to check</span>
+            }
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link @(Model.ShowAccounts ? "active" : "")" href="/staff/customers?accounts=true">Accounts</a>
+    </li>
 </ul>
 <div class="card">
-    <form class="card-body filter-row">@if (Model.ShowAccounts) { <input type="hidden" name="accounts" value="true" /> }
-        <input name="q" value="@Model.Q" class="form-control" placeholder="Name, user name, plot or CNIC" aria-label="Search" /><button class="btn btn-outline-primary">Search</button></form>
-    <div class="table-responsive"><table class="table table-hover mb-0">
-    @if (Model.SignUps is { } signUps)
+    <form class="card-body filter-row">
+        @if (Model.ShowAccounts)
+        {
+            <input type="hidden" name="accounts" value="true" />
+        }
+        <input
+            name="q"
+            value="@Model.Q"
+            class="form-control"
+            placeholder="Name, user name, plot or CNIC"
+            aria-label="Search" />
+        <button class="btn btn-outline-primary">Search</button>
+    </form>
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            @if (Model.SignUps != null)
+            {
+                <thead>
+                    <tr>
+                        <th>Customer</th>
+                        <th>Plot</th>
+                        <th>User name</th>
+                        <th>Sent</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var signUp in Model.SignUps.Items)
+                    {
+                        <tr>
+                            <td>
+                                <a href="/staff/customers/sign-ups/@signUp.Id"><strong>@signUp.CustomerName</strong></a>
+                            </td>
+                            <td>@signUp.PlotNo, block @signUp.Block</td>
+                            <td>@signUp.UserName</td>
+                            <td class="text-nowrap">@Show.Time(signUp.SubmittedUtc)</td>
+                            <td>@Show.Badge(signUp.Status)</td>
+                        </tr>
+                    }
+                    @if (Model.SignUps.Items.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="5" class="text-muted py-2">No sign-ups.</td>
+                        </tr>
+                    }
+                </tbody>
+            }
+            @if (Model.Accounts != null)
+            {
+                <thead>
+                    <tr>
+                        <th>Customer</th>
+                        <th>Plot</th>
+                        <th>User name</th>
+                        <th>Opened by</th>
+                        <th>Last sign-in</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var account in Model.Accounts.Items)
+                    {
+                        <tr>
+                            <td><a href="/staff/customers/@account.Id"><strong>@account.CustomerName</strong></a></td>
+                            <td>@account.PlotNo, block @account.Block</td>
+                            <td>@(account.UserName ?? "–")</td>
+                            <td>
+                                @OpenedBy(account.Source)
+                            </td>
+                            <td class="text-nowrap">@Show.Time(account.LastLoginUtc)</td>
+                            <td>
+                                @Show.AccountBadge(account)
+                            </td>
+                        </tr>
+                    }
+                    @if (Model.Accounts.Items.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="6" class="text-muted py-2">No accounts.</td>
+                        </tr>
+                    }
+                </tbody>
+            }
+        </table>
+    </div>
+    @if (Model.SignUps != null)
     {
-        <thead><tr><th>Customer</th><th>Plot</th><th>User name</th><th>Sent</th><th>Status</th></tr></thead><tbody>
-        @foreach (var s in signUps.Items) { <tr><td><a href="/staff/customers/sign-ups/@s.Id"><strong>@s.CustomerName</strong></a></td><td>@s.PlotNo, block @s.Block</td><td>@s.UserName</td><td class="text-nowrap">@Show.Time(s.SubmittedUtc)</td><td>@Show.Badge(s.Status)</td></tr> }
-        @if (signUps.Items.Count == 0) { <tr><td colspan="5" class="text-muted py-2">No sign-ups.</td></tr> }
-        </tbody>
+        <partial name="_Pager" model="new PagerModel(Model.SignUps.Page, Model.SignUps.Pages, Model.SignUps.Total)" />
     }
-    @if (Model.Accounts is { } accounts)
+    @if (Model.Accounts != null)
     {
-        <thead><tr><th>Customer</th><th>Plot</th><th>User name</th><th>Opened by</th><th>Last sign-in</th><th>Status</th></tr></thead><tbody>
-        @foreach (var a in accounts.Items) { <tr><td><a href="/staff/customers/@a.Id"><strong>@a.CustomerName</strong></a></td><td>@a.PlotNo, block @a.Block</td><td>@(a.UserName ?? "–")</td><td>@(a.Source switch { AccountSource.Payment => "Payment", AccountSource.Staff => "Staff", _ => "Sign-up" })</td><td class="text-nowrap">@Show.Time(a.LastLoginUtc)</td>
-            <td><span class="badge rounded-pill badge-light-@(a.Blocked ? "danger" : a.ActivatedUtc == null ? "warning" : "success")">@(a.Blocked ? "Blocked" : a.ActivatedUtc == null ? "Not signed in yet" : "Active")</span></td></tr> }
-        @if (accounts.Items.Count == 0) { <tr><td colspan="6" class="text-muted py-2">No accounts.</td></tr> }
-        </tbody>
+        <partial name="_Pager" model="new PagerModel(Model.Accounts.Page, Model.Accounts.Pages, Model.Accounts.Total)" />
     }
-    </table></div>
-    <partial name="_Pager" model="Model.SignUps != null ? new PagerModel(Model.SignUps.Page, Model.SignUps.Pages, Model.SignUps.Total) : new PagerModel(Model.Accounts!.Page, Model.Accounts.Pages, Model.Accounts.Total)" />
 </div>

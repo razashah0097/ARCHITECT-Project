@@ -1,10 +1,49 @@
 @model CustomerLoginModel
-@{ Layout = "_AuthLayout"; ViewData["Title"] = "Customer sign in"; }
-<h1 class="h4">Customer sign in</h1><partial name="_SignInTabs" model="false" /><p class="text-muted">Enter the details of your plot. We send a code to the mobile number on your record.</p>
-<form method="post" action="/portal/login">@Html.AntiForgeryToken()
-    <div class="row g-1 mb-1"><div class="col-6"><label class="form-label" for="p">Plot number</label><input id="p" name="PlotNo" value="@Model.PlotNo" class="form-control" maxlength="50" required autofocus /></div>
-        <div class="col-6"><label class="form-label" for="b">Block</label><input id="b" name="Block" value="@Model.Block" class="form-control" maxlength="50" required /></div></div>
-    <label class="form-label" for="c">CNIC</label><input id="c" name="Cnic" value="@Model.Cnic" class="form-control mb-2" placeholder="00000-0000000-0" inputmode="numeric" maxlength="20" required />
+@{
+    Layout = "_AuthLayout";
+    ViewData["Title"] = "Customer sign in";
+}
+
+<h1 class="h4">Customer sign in</h1>
+<partial name="_SignInTabs" model="false" />
+<p class="text-muted">Enter the details of your plot. We send a code to the mobile number on your record.</p>
+<form method="post" action="/portal/login">
+    @Html.AntiForgeryToken()
+    <div class="row g-1 mb-1">
+        <div class="col-6">
+            <label class="form-label" for="p">Plot number</label>
+            <input
+                id="p"
+                name="PlotNo"
+                value="@Model.PlotNo"
+                class="form-control"
+                maxlength="50"
+                required
+                autofocus />
+        </div>
+        <div class="col-6">
+            <label class="form-label" for="b">Block</label>
+            <input id="b" name="Block" value="@Model.Block" class="form-control" maxlength="50" required />
+        </div>
+    </div>
+    <label class="form-label" for="c">CNIC</label>
+    <input
+        id="c"
+        name="Cnic"
+        value="@Model.Cnic"
+        class="form-control mb-2"
+        placeholder="00000-0000000-0"
+        inputmode="numeric"
+        maxlength="20"
+        required />
     <button class="btn btn-primary w-100">Send code</button>
 </form>
-@section Below { <p>You can use this after the department has verified your payment or approved your account. Changed your number? Visit the department with your CNIC.</p><p>No account yet? <a href="/portal/sign-up">Sign up</a></p><a href="/staff/login">Staff sign in</a> }
+@section Below
+{
+    <p>
+        You can use this after the department has verified your payment or approved your account. Changed your
+        number? Visit the department with your CNIC.
+    </p>
+    <p>No account yet? <a href="/portal/sign-up">Sign up</a></p>
+    <a href="/staff/login">Staff sign in</a>
+}

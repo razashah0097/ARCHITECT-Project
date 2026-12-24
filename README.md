@@ -14,7 +14,17 @@ Web uses Domain and Data. Data uses Domain. Domain uses neither.
 
 ## Run it on your computer
 
-Needs the .NET 10 SDK and SQL Server LocalDB (it comes with Visual Studio). Add the theme files first (see Theme below). For another SQL Server, change `ConnectionStrings:Portal` in `appsettings.Development.json`.
+Needs the .NET 10 SDK and a local SQL Server. Add the theme files first (see Theme below).
+
+First set the connection string, `ConnectionStrings:Portal` in `src/ArchitectPortal.Web/appsettings.json`. The user name and password there are dummies, so the portal does not start until you replace them:
+
+    Server=localhost;Database=ArchitectPortal;User Id=dummy_user;Password=dummy_password;TrustServerCertificate=True
+
+- Use a SQL Server login that may create databases, because the first run creates `ArchitectPortal`.
+- For a named instance such as SQL Express, write `Server=localhost\\SQLEXPRESS` in the JSON file.
+- To keep your real password out of the repository, leave the file as it is and set the environment variable `ConnectionStrings__Portal` instead.
+
+Then run:
 
     dotnet run --project src/ArchitectPortal.Web --launch-profile https
 
@@ -80,6 +90,15 @@ The pages use the department's Vuexy theme (HTML, Bootstrap 5.1 edition, `vertic
 - Every decision needs the drawing version used at the site, the inspection date and a site photo. A release also needs a result for every check, no deviation, and the latest drawing version. Hold and Re-inspection also need observations, who corrects it and by when.
 - A decision is final. A new visit needs a note and a photo of the correction. Customers see findings only after the decision.
 - Not included: response-time targets, automatic escalation, client signatures, and customer satisfaction. The proposal leaves targets until after a pilot.
+
+## How the code is written
+
+Keep new code simple enough to read without explanation:
+
+- One class in each controller file, and one step on each line.
+- Full names (`request`, `inspection`), not single letters. Short names only inside a one-line query.
+- Constructors, `if` blocks and `null` checks written out in full. No clever shortcuts.
+- Business rules go in the services of the Domain project. Controllers only call them and choose the page.
 
 ## Page layout
 

@@ -1,15 +1,94 @@
 @model List<DocumentType>
-@{ ViewData["Title"] = "Document list"; var last = Model.Count == 0 ? 0 : Model.Max(t => t.SortOrder); }
-<h1 class="h4">Document list</h1><p class="text-muted">Every new request starts with the active documents below. Requests already open keep the list they started with.</p>
-<div class="card"><div class="table-responsive"><table class="table mb-0"><thead><tr><th>Document</th><th>Order</th><th>Mandatory</th><th>Out-of-house only</th><th>Active</th><th></th></tr></thead><tbody>
-    @foreach (var t in Model.Append(new DocumentType { Name = "", SortOrder = last + 10 }))
-    {
-        var f = "type-" + t.Id;
-        <tr><td><input form="@f" name="name" value="@t.Name" class="form-control" placeholder="Add a document" aria-label="Document name" maxlength="200" required /></td>
-            <td><input form="@f" name="sortOrder" value="@t.SortOrder" type="number" class="form-control order-input" aria-label="Order" /></td>
-            <td><input form="@f" name="mandatory" value="true" type="checkbox" class="form-check-input" checked="@t.Mandatory" aria-label="Mandatory" /></td>
-            <td><input form="@f" name="outOfHouseOnly" value="true" type="checkbox" class="form-check-input" checked="@t.OutOfHouseOnly" aria-label="Out-of-house only" /></td>
-            <td><input form="@f" name="active" value="true" type="checkbox" class="form-check-input" checked="@t.Active" aria-label="Active" /></td>
-            <td><form id="@f" method="post" action="/staff/document-types/save">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@t.Id" /><button class="btn btn-sm @(t.Id == 0 ? "btn-primary" : "btn-outline-primary")">@(t.Id == 0 ? "Add" : "Save")</button></form></td></tr>
-    }
-</tbody></table></div></div>
+@{
+    ViewData["Title"] = "Document list";
+    var last = Model.Count == 0 ? 0 : Model.Max(t => t.SortOrder);
+}
+
+<h1 class="h4">Document list</h1>
+<p class="text-muted">
+    Every new request starts with the active documents below. Requests already open keep the list they started
+    with.
+</p>
+<div class="card">
+    <div class="table-responsive">
+        <table class="table mb-0">
+            <thead>
+                <tr>
+                    <th>Document</th>
+                    <th>Order</th>
+                    <th>Mandatory</th>
+                    <th>Out-of-house only</th>
+                    <th>Active</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var type in Model.Append(new DocumentType { Name = "", SortOrder = last + 10 }))
+                {
+                    var formId = "type-" + type.Id;
+                    <tr>
+                        <td>
+                            <input
+                                form="@formId"
+                                name="name"
+                                value="@type.Name"
+                                class="form-control"
+                                placeholder="Add a document"
+                                aria-label="Document name"
+                                maxlength="200"
+                                required />
+                        </td>
+                        <td>
+                            <input
+                                form="@formId"
+                                name="sortOrder"
+                                value="@type.SortOrder"
+                                type="number"
+                                class="form-control order-input"
+                                aria-label="Order" />
+                        </td>
+                        <td>
+                            <input
+                                form="@formId"
+                                name="mandatory"
+                                value="true"
+                                type="checkbox"
+                                class="form-check-input"
+                                checked="@type.Mandatory"
+                                aria-label="Mandatory" />
+                        </td>
+                        <td>
+                            <input
+                                form="@formId"
+                                name="outOfHouseOnly"
+                                value="true"
+                                type="checkbox"
+                                class="form-check-input"
+                                checked="@type.OutOfHouseOnly"
+                                aria-label="Out-of-house only" />
+                        </td>
+                        <td>
+                            <input
+                                form="@formId"
+                                name="active"
+                                value="true"
+                                type="checkbox"
+                                class="form-check-input"
+                                checked="@type.Active"
+                                aria-label="Active" />
+                        </td>
+                        <td>
+                            <form id="@formId" method="post" action="/staff/document-types/save">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="id" value="@type.Id" />
+                                <button class="btn btn-sm @(type.Id == 0 ? "btn-primary" : "btn-outline-primary")">
+                                    @(type.Id == 0 ? "Add" : "Save")
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

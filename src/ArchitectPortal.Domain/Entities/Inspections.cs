@@ -38,6 +38,7 @@ public class Inspection
     public DateTime RequestedUtc { get; set; }
     public DateOnly? PreferredDate { get; set; }
     public VisitSlot PreferredSlot { get; set; } = VisitSlot.Morning;
+
     /// <summary>On a repeat visit, what was corrected.</summary>
     public string? ClientNote { get; set; }
 
@@ -45,6 +46,7 @@ public class Inspection
     public StaffUser? Engineer { get; set; }
     public DateOnly? ScheduledDate { get; set; }
     public VisitSlot? ScheduledSlot { get; set; }
+
     /// <summary>First time a visit was arranged, for the response-time measure.</summary>
     public DateTime? ScheduledUtc { get; set; }
 
@@ -55,6 +57,7 @@ public class Inspection
     public string? Observations { get; set; }
     public string? ResponsibleParty { get; set; }
     public DateOnly? CorrectionDue { get; set; }
+
     /// <summary>Who decided, cancelled or set the stage aside.</summary>
     public string? DecidedBy { get; set; }
     public DateTime? DecidedUtc { get; set; }
@@ -65,7 +68,8 @@ public class Inspection
     public List<StoredFile> Files { get; set; } = [];
 
     public bool IsOpen => Status is InspectionStatus.Requested or InspectionStatus.Scheduled;
-    public bool HasDecision => Status is InspectionStatus.Released or InspectionStatus.Hold or InspectionStatus.Reinspection;
+    public bool HasDecision =>
+        Status is InspectionStatus.Released or InspectionStatus.Hold or InspectionStatus.Reinspection;
 }
 
 /// <summary>A copy of the checklist line as it read when the visit was requested, with the engineer's finding.</summary>

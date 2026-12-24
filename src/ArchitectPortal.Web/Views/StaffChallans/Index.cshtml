@@ -1,39 +1,141 @@
 @model ChallanListPage
 @inject PortalClock Clock
-@{ ViewData["Title"] = "Challans"; var accounts = User.Is(StaffRole.AccountsDepartment); }
+@{
+    ViewData["Title"] = "Challans";
+    var accounts = User.Is(StaffRole.AccountsDepartment);
+}
+
 <h1 class="h4 mb-2">Challans</h1>
 <div class="card">
     <form class="card-body filter-row">
-        <input name="q" value="@Model.Q" class="form-control" placeholder="Challan, request, plot, customer or bank reference" aria-label="Search" />
-        <select name="status" class="form-select" aria-label="Status"><option value="">Any status</option>
-            @foreach (var s in Enum.GetValues<PaymentStatus>().Where(s => s != PaymentStatus.Unpaid)) { <option value="@s" selected="@(s == Model.Status)">@s.Label()</option> }</select>
-        <button class="btn btn-outline-primary">Filter</button></form>
-    <div class="table-responsive"><table class="table mb-0"><thead><tr><th>Challan</th><th>Customer</th><th class="text-end">Amount</th><th>Due</th><th>Status</th><th><span class="visually-hidden">Actions</span></th></tr></thead><tbody>
-        @foreach (var c in Model.List.Items)
-        {
-            <tr><td><a href="/staff/challans/@c.Id"><strong>@c.ChallanNo</strong></a><div class="small"><a href="/staff/requests/@c.RequestId">@c.Request!.RequestNo</a></div></td>
-                <td>@c.Request.CustomerName<div class="small text-muted">@c.Request.PlotNo, block @c.Request.Block, @c.Request.ProjectName</div></td>
-                <td class="text-end text-nowrap">@Show.Money(c.Amount)</td><td class="text-nowrap">@Show.Date(c.DueDate)</td>
-                <td>@Show.Badge(c.Status)
-                    @if (c.Status == PaymentStatus.Paid) { <div class="small text-muted">@c.BankReference, deposited @Show.Date(c.DepositDate)<br />Verified by @c.VerifiedBy</div> }
-                    @if (c.CancelReason != null) { <div class="small text-muted">@c.CancelReason</div> }</td>
-                <td>@if (accounts && c.Status is PaymentStatus.ChallanGenerated or PaymentStatus.Expired && accounts)
-                    {
-                        <details><summary class="btn btn-sm btn-primary">Verify payment</summary>
-                            <form method="post" action="/staff/challans/@c.Id/verify" class="inline-panel">@Html.AntiForgeryToken()
-                                <label class="form-label" for="d@(c.Id)">Deposit date</label><input id="d@(c.Id)" type="date" name="depositDate" class="form-control form-control-sm" min="@c.IssueDate.ToString("yyyy-MM-dd")" max="@((c.DueDate < Clock.Today ? c.DueDate : Clock.Today).ToString("yyyy-MM-dd"))" required />
-                                <label class="form-label" for="a@(c.Id)">Amount deposited</label><input id="a@(c.Id)" type="number" step="0.01" name="amount" class="form-control form-control-sm" required />
-                                <label class="form-label" for="b@(c.Id)">Bank reference</label><input id="b@(c.Id)" name="bankReference" class="form-control form-control-sm" maxlength="100" required />
-                                <button class="btn btn-sm btn-success mt-50">Mark as paid</button></form></details>
-                    }
-                    @if (accounts && c.Status == PaymentStatus.ChallanGenerated)
-                    {
-                        <details class="mt-25"><summary class="btn btn-sm btn-outline-danger">Cancel</summary>
-                            <form method="post" action="/staff/challans/@c.Id/cancel" class="inline-panel">@Html.AntiForgeryToken()
-                                <input name="reason" class="form-control form-control-sm" placeholder="Reason" aria-label="Reason" maxlength="500" required /><button class="btn btn-sm btn-danger mt-50">Cancel challan</button></form></details>
-                    }</td></tr>
-        }
-        @if (Model.List.Items.Count == 0) { <tr><td colspan="6" class="text-muted py-2">No challans match.</td></tr> }
-    </tbody></table></div>
+        <input
+            name="q"
+            value="@Model.Q"
+            class="form-control"
+            placeholder="Challan, request, plot, customer or bank reference"
+            aria-label="Search" />
+        <select name="status" class="form-select" aria-label="Status">
+            <option value="">Any status</option>
+            @foreach (var status in Enum.GetValues<PaymentStatus>().Where(status => status != PaymentStatus.Unpaid))
+            {
+                <option value="@status" selected="@(status == Model.Status)">@status.Label()</option>
+            }
+        </select>
+        <button class="btn btn-outline-primary">Filter</button>
+    </form>
+    <div class="table-responsive">
+        <table class="table mb-0">
+            <thead>
+                <tr>
+                    <th>Challan</th>
+                    <th>Customer</th>
+                    <th class="text-end">Amount</th>
+                    <th>Due</th>
+                    <th>Status</th>
+                    <th><span class="visually-hidden">Actions</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var challan in Model.List.Items)
+                {
+                    <tr>
+                        <td>
+                            <a href="/staff/challans/@challan.Id"><strong>@challan.ChallanNo</strong></a>
+                            <div class="small">
+                                <a href="/staff/requests/@challan.RequestId">@challan.Request!.RequestNo</a>
+                            </div>
+                        </td>
+                        <td>
+                            @challan.Request.CustomerName
+                            <div class="small text-muted">
+                                @challan.Request.PlotNo, block @challan.Request.Block, @challan.Request.ProjectName
+                            </div>
+                        </td>
+                        <td class="text-end text-nowrap">@Show.Money(challan.Amount)</td>
+                        <td class="text-nowrap">@Show.Date(challan.DueDate)</td>
+                        <td>
+                            @Show.Badge(challan.Status)
+                            @if (challan.Status == PaymentStatus.Paid)
+                            {
+                                <div class="small text-muted">
+                                    @challan.BankReference, deposited @Show.Date(challan.DepositDate)<br />Verified by
+                                    @challan.VerifiedBy
+                                </div>
+                            }
+                            @if (challan.CancelReason != null)
+                            {
+                                <div class="small text-muted">@challan.CancelReason</div>
+                            }
+                        </td>
+                        <td>
+                            @if (accounts && challan.Status is PaymentStatus.ChallanGenerated or PaymentStatus.Expired && accounts)
+                            {
+                                <details>
+                                    <summary class="btn btn-sm btn-primary">Verify payment</summary>
+                                    <form
+                                        method="post"
+                                        action="/staff/challans/@challan.Id/verify"
+                                        class="inline-panel">
+                                        @Html.AntiForgeryToken()
+                                        <label class="form-label" for="d@(challan.Id)">Deposit date</label>
+                                        <input
+                                            id="d@(challan.Id)"
+                                            type="date"
+                                            name="depositDate"
+                                            class="form-control form-control-sm"
+                                            min="@challan.IssueDate.ToString("yyyy-MM-dd")"
+                                            max="@((challan.DueDate < Clock.Today ? challan.DueDate : Clock.Today).ToString("yyyy-MM-dd"))"
+                                            required />
+                                        <label class="form-label" for="a@(challan.Id)">Amount deposited</label>
+                                        <input
+                                            id="a@(challan.Id)"
+                                            type="number"
+                                            step="0.01"
+                                            name="amount"
+                                            class="form-control form-control-sm"
+                                            required />
+                                        <label class="form-label" for="b@(challan.Id)">Bank reference</label>
+                                        <input
+                                            id="b@(challan.Id)"
+                                            name="bankReference"
+                                            class="form-control form-control-sm"
+                                            maxlength="100"
+                                            required />
+                                        <button class="btn btn-sm btn-success mt-50">Mark as paid</button>
+                                    </form>
+                                </details>
+                            }
+                            @if (accounts && challan.Status == PaymentStatus.ChallanGenerated)
+                            {
+                                <details class="mt-25">
+                                    <summary class="btn btn-sm btn-outline-danger">Cancel</summary>
+                                    <form
+                                        method="post"
+                                        action="/staff/challans/@challan.Id/cancel"
+                                        class="inline-panel">
+                                        @Html.AntiForgeryToken()
+                                        <input
+                                            name="reason"
+                                            class="form-control form-control-sm"
+                                            placeholder="Reason"
+                                            aria-label="Reason"
+                                            maxlength="500"
+                                            required />
+                                        <button class="btn btn-sm btn-danger mt-50">Cancel challan</button>
+                                    </form>
+                                </details>
+                            }
+                        </td>
+                    </tr>
+                }
+                @if (Model.List.Items.Count == 0)
+                {
+                    <tr>
+                        <td colspan="6" class="text-muted py-2">No challans match.</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
     <partial name="_Pager" model="new PagerModel(Model.List.Page, Model.List.Pages, Model.List.Total)" />
 </div>

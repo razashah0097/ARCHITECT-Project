@@ -1,191 +1,517 @@
 @model RequestPage
 @{
-    var r = Model.Request;
-    ViewData["Title"] = r.RequestNo;
-    var url = $"/staff/requests/{r.Id}";
-    var open = !r.IsClosed;
+    var request = Model.Request;
+    ViewData["Title"] = request.RequestNo;
+    var url = $"/staff/requests/{request.Id}";
+    var open = !request.IsClosed;
     var architect = open && User.Is(StaffRole.ArchitectDepartment);
     var verifier = open && User.Is(StaffRole.ArchitectDepartment, StaffRole.DocumentVerificationOfficer);
-    var next = RequestService.NextStatuses(r.Status);
-    var activeChallan = r.Challans.FirstOrDefault(c => c.Status is PaymentStatus.ChallanGenerated or PaymentStatus.Paid);
-    var side = architect && next.Count > 0 || r.Notes != null;
+    var seesCustomers = User.Is(
+        StaffRole.ArchitectDepartment,
+        StaffRole.DocumentVerificationOfficer,
+        StaffRole.SystemAdministrator,
+        StaffRole.DepartmentHead
+    );
+    var next = RequestService.NextStatuses(request.Status);
+    var onlyCancel = next.Count == 1 && next[0] == RequestStatus.Cancelled;
+    var activeChallan = request.Challans.FirstOrDefault(c => c.Status is PaymentStatus.ChallanGenerated or PaymentStatus.Paid);
+    var side = architect && next.Count > 0 || request.Notes != null;
+    var waitingDocuments = 0;
+    if (open)
+    {
+        waitingDocuments = request.Documents.Count(document => IsWaitingForCheck(document));
+    }
+
     var tabs = new List<TabItem>
     {
-        new("overview", "Overview"),
-        new("documents", "Documents", r.IsClosed ? 0 : r.Documents.Count(d => d.Status is DocumentStatus.Uploaded or DocumentStatus.UnderVerification)),
-        new("payment", "Payment"), new("messages", "Messages"), new("drawings", "Drawings")
+        new TabItem("overview", "Overview"),
+        new TabItem("documents", "Documents", waitingDocuments),
+        new TabItem("payment", "Payment"),
+        new TabItem("messages", "Messages"),
+        new TabItem("drawings", "Drawings"),
     };
-    if (Model.Inspections is { } visits) tabs.Add(new("inspections", "Site inspections", visits.Stages.Count(s => s.Latest is { IsOpen: true })));
-    if (r.PortalAccount != null) tabs.Add(new("access", "Customer access"));
-    tabs.Add(new("history", "History"));
+    if (Model.Inspections != null)
+    {
+        var waitingVisits = Model.Inspections.Stages.Count(stage => stage.Latest != null && stage.Latest.IsOpen);
+        tabs.Add(new TabItem("inspections", "Site inspections", waitingVisits));
+    }
+
+    if (request.PortalAccount != null)
+    {
+        tabs.Add(new TabItem("access", "Customer access"));
+    }
+
+    tabs.Add(new TabItem("history", "History"));
+
+    bool IsWaitingForCheck(RequestDocument document)
+    {
+        return document.Status == DocumentStatus.Uploaded || document.Status == DocumentStatus.UnderVerification;
+    }
 }
-<div data-request="@r.Id"></div>
+
+<div data-request="@request.Id"></div>
 @if (TempData["CounterCode"] is string code)
 {
-    <div class="alert alert-info" role="status"><strong class="fs-4">@code</strong><div>Sign-in code for @r.CustomerName. Check their CNIC before giving it to them. It works once, within @Show.Options.StaffIssuedCodeHours hours, and is not shown again.</div></div>
+    <div class="alert alert-info" role="status">
+        <strong class="fs-4">@code</strong>
+        <div>
+            Sign-in code for @request.CustomerName. Check their CNIC before giving it to them. It works once, within
+            @Show.Options.StaffIssuedCodeHours hours, and is not shown again.
+        </div>
+    </div>
 }
-<div class="page-head" id="head" data-live><div><h1 class="h4 mb-25">@r.RequestNo</h1><div class="text-muted">@r.CustomerName, plot @r.PlotNo, block @r.Block</div></div>
-    <div class="d-flex gap-50">@Show.Badge(r.Status) @Show.Badge(r.PaymentStatus)</div></div>
-<partial name="_Steps" model="r" />
+<div class="page-head" id="head" data-live>
+    <div>
+        <h1 class="h4 mb-25">@request.RequestNo</h1>
+        <div class="text-muted">@request.CustomerName, plot @request.PlotNo, block @request.Block</div>
+    </div>
+    <div class="d-flex gap-50">@Show.Badge(request.Status) @Show.Badge(request.PaymentStatus)</div>
+</div>
+<partial name="_Steps" model="request" />
 <partial name="_Tabs" model="tabs" />
 <div class="tab-content">
-<section class="tab-pane active" id="pane-overview" role="tabpanel" aria-labelledby="open-overview" tabindex="-1">
-<div class="row"><div class="@(side ? "col-xl-8" : "col-12")">
-    <partial name="_PlotCard" model="r" />
-    <partial name="_DesignCard" model="new MessagesModel(r, false)" />
-</div><div class="col-xl-4">
-    @if (architect && next is [RequestStatus.Cancelled])
-    {
-        <details class="card"><summary class="card-body text-danger">Cancel this request</summary><form method="post" action="@url/status" class="card-body pt-0">@Html.AntiForgeryToken()
-            <input type="hidden" name="to" value="Cancelled" />
-            <label class="form-label" for="note">Reason</label><input id="note" name="note" class="form-control mb-1" maxlength="1000" required />
-            <button class="btn btn-danger">Cancel request</button></form></details>
-    }
-    else if (architect && next.Count > 0)
-    {
-        <div class="card"><h2 class="card-header h5">Move the request</h2><form method="post" action="@url/status" class="card-body">@Html.AntiForgeryToken()
-            <label class="form-label" for="to">New status</label><select id="to" name="to" class="form-select mb-1">@foreach (var s in next) { <option value="@s">@s.Label()</option> }</select>
-            <label class="form-label" for="note">Note (the customer can see it)</label><input id="note" name="note" class="form-control mb-1" maxlength="1000" />
-            <button class="btn btn-primary">Change status</button></form></div>
-    }
-    @if (r.Notes != null) { <div class="card"><h2 class="card-header h5">Internal notes</h2><div class="card-body chat-text">@r.Notes</div></div> }
-</div></div>
-</section>
-<section class="tab-pane" id="pane-documents" role="tabpanel" aria-labelledby="open-documents" tabindex="-1">
-    <div class="card">
-        <div class="card-header d-flex justify-content-between align-items-center"><h2 class="h5 mb-0">Documents</h2>
-            @if (verifier && r.Documents.Any(d => d.Status == DocumentStatus.Required))
+    <section
+        class="tab-pane active"
+        id="pane-overview"
+        role="tabpanel"
+        aria-labelledby="open-overview"
+        tabindex="-1">
+        <div class="row">
+            <div class="@(side ? "col-xl-8" : "col-12")">
+                <partial name="_PlotCard" model="request" />
+                <partial name="_DesignCard" model="new MessagesModel(request, false)" />
+            </div>
+            <div class="col-xl-4">
+                @if (architect && onlyCancel)
+                {
+                    <details class="card">
+                        <summary class="card-body text-danger">Cancel this request</summary>
+                        <form method="post" action="@url/status" class="card-body pt-0">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="to" value="Cancelled" />
+                            <label class="form-label" for="note">Reason</label>
+                            <input
+                                id="note"
+                                name="note"
+                                class="form-control mb-1"
+                                maxlength="1000"
+                                required />
+                            <button class="btn btn-danger">Cancel request</button>
+                        </form>
+                    </details>
+                }
+                else if (architect && next.Count > 0)
+                {
+                    <div class="card">
+                        <h2 class="card-header h5">Move the request</h2>
+                        <form method="post" action="@url/status" class="card-body">
+                            @Html.AntiForgeryToken()
+                            <label class="form-label" for="to">New status</label>
+                            <select id="to" name="to" class="form-select mb-1">
+                                @foreach (var nextStatus in next)
+                                {
+                                    <option value="@nextStatus">@nextStatus.Label()</option>
+                                }
+                            </select>
+                            <label class="form-label" for="note">Note (the customer can see it)</label>
+                            <input id="note" name="note" class="form-control mb-1" maxlength="1000" />
+                            <button class="btn btn-primary">Change status</button>
+                        </form>
+                    </div>
+                }
+                @if (request.Notes != null)
+                {
+                    <div class="card">
+                        <h2 class="card-header h5">Internal notes</h2>
+                        <div class="card-body chat-text">@request.Notes</div>
+                    </div>
+                }
+            </div>
+        </div>
+    </section>
+    <section
+        class="tab-pane"
+        id="pane-documents"
+        role="tabpanel"
+        aria-labelledby="open-documents"
+        tabindex="-1">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h2 class="h5 mb-0">Documents</h2>
+                @if (verifier && request.Documents.Any(d => d.Status == DocumentStatus.Required))
+                {
+                    <form method="post" action="@url/request-missing">
+                        @Html.AntiForgeryToken()
+                        <button class="btn btn-sm btn-outline-primary">Request missing documents</button>
+                    </form>
+                }
+            </div>
+            <div class="table-responsive" id="documents" data-live>
+                <table class="table mb-0">
+                    <thead>
+                        <tr>
+                            <th>Document</th>
+                            <th>Status</th>
+                            <th>File</th>
+                            <th><span class="visually-hidden">Actions</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var document in request.Documents)
+                        {
+                            var toCheck = IsWaitingForCheck(document);
+                            var mayUpload =
+                                architect
+                                && document.Status != DocumentStatus.Accepted
+                                && document.Status != DocumentStatus.UnderVerification;
+                            <tr>
+                                <td>
+                                    @document.Name
+                                    @if (!document.Mandatory)
+                                    {
+                                        <span class="text-muted small"> (optional)</span>
+                                    }
+                                    @if (document.Remarks != null)
+                                    {
+                                        <div class="small text-muted">@document.Remarks</div>
+                                    }
+                                </td>
+                                <td>@Show.Badge(document.Status)</td>
+                                <td>
+                                    @if (document.CurrentFile != null)
+                                    {
+                                        @document.CurrentFile.OriginalName
+                                        <partial name="_FileLinks" model="document.CurrentFile" />
+                                        <div class="small text-muted">
+                                            @document.CurrentFile.UploadedBy, @Show.Time(document.CurrentFile.UploadedUtc)
+                                        </div>
+                                    }
+                                </td>
+                                <td class="actions">
+                                    <div class="action-row">
+                                        @if (mayUpload)
+                                        {
+                                            <form
+                                                method="post"
+                                                action="@url/documents/@document.Id/upload"
+                                                enctype="multipart/form-data">
+                                                @Html.AntiForgeryToken()
+                                                <label class="btn btn-sm btn-outline-secondary">
+                                                    @(document.CurrentFile == null ? "Upload" : "Replace")
+                                                    <input
+                                                        type="file"
+                                                        name="file"
+                                                        class="visually-hidden"
+                                                        accept=".pdf,.jpg,.jpeg,.png"
+                                                        data-autosubmit
+                                                        aria-label="Upload @document.Name" />
+                                                </label>
+                                            </form>
+                                        }
+                                        @if (verifier && toCheck)
+                                        {
+                                            if (document.Status == DocumentStatus.Uploaded)
+                                            {
+                                                <form method="post" action="@url/documents/@document.Id/verify">
+                                                    @Html.AntiForgeryToken()
+                                                    <button class="btn btn-sm btn-outline-secondary">
+                                                        Start check
+                                                    </button>
+                                                </form>
+                                            }
+                                            <form method="post" action="@url/documents/@document.Id/review">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="accept" value="true" />
+                                                <button class="btn btn-sm btn-success">Accept</button>
+                                            </form>
+                                            <details class="reject">
+                                                <summary class="btn btn-sm btn-outline-danger">
+                                                    Reject
+                                                </summary>
+                                                <form method="post" action="@url/documents/@document.Id/review">
+                                                    @Html.AntiForgeryToken()
+                                                    <input type="hidden" name="accept" value="false" />
+                                                    <input
+                                                        name="remarks"
+                                                        class="form-control form-control-sm"
+                                                        placeholder="What must the customer correct?"
+                                                        aria-label="Remark"
+                                                        maxlength="1000"
+                                                        required />
+                                                    <button class="btn btn-sm btn-danger">Reject</button>
+                                                </form>
+                                            </details>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            @if (architect)
             {
-                <form method="post" action="@url/request-missing">@Html.AntiForgeryToken()<button class="btn btn-sm btn-outline-primary">Request missing documents</button></form>
+                <form method="post" action="@url/documents" class="card-footer filter-row">
+                    @Html.AntiForgeryToken()
+                    <input
+                        name="name"
+                        class="form-control"
+                        placeholder="Another document for this request"
+                        aria-label="Document name"
+                        maxlength="200"
+                        required />
+                    <label class="form-check mb-0">
+                        <input
+                            type="checkbox"
+                            class="form-check-input"
+                            name="mandatory"
+                            value="true"
+                            checked />
+                        Mandatory
+                    </label>
+                    <button class="btn btn-outline-primary">Add</button>
+                </form>
             }
         </div>
-        <div class="table-responsive" id="documents" data-live><table class="table mb-0">
-            <thead><tr><th>Document</th><th>Status</th><th>File</th><th><span class="visually-hidden">Actions</span></th></tr></thead><tbody>
-            @foreach (var d in r.Documents)
-            {
-                <tr><td>@d.Name@if (!d.Mandatory) { <span class="text-muted small"> (optional)</span> }
-                        @if (d.Remarks != null) { <div class="small text-muted">@d.Remarks</div> }</td>
-                    <td>@Show.Badge(d.Status)</td>
-                    <td>@if (d.CurrentFile is { } f) { @f.OriginalName <partial name="_FileLinks" model="f" /><div class="small text-muted">@f.UploadedBy, @Show.Time(f.UploadedUtc)</div> }</td>
-                    <td class="actions"><div class="action-row">
-                        @if (architect && d.Status is not (DocumentStatus.Accepted or DocumentStatus.UnderVerification))
-                        {
-                            <form method="post" action="@url/documents/@d.Id/upload" enctype="multipart/form-data">@Html.AntiForgeryToken()
-                                <label class="btn btn-sm btn-outline-secondary">@(d.CurrentFile == null ? "Upload" : "Replace")<input type="file" name="file" class="visually-hidden" accept=".pdf,.jpg,.jpeg,.png" data-autosubmit aria-label="Upload @d.Name" /></label></form>
-                        }
-                        @if (verifier && d.Status is DocumentStatus.Uploaded or DocumentStatus.UnderVerification && verifier)
-                        {
-                            if (d.Status == DocumentStatus.Uploaded)
+    </section>
+    <section class="tab-pane" id="pane-payment" role="tabpanel" aria-labelledby="open-payment" tabindex="-1">
+        <div class="card" id="fee" data-live>
+            <h2 class="card-header h5">Fee and challan</h2>
+            <div class="card-body">
+                @if (activeChallan != null)
+                {
+                    <div class="stat-value">@Show.Money(activeChallan.Amount)</div>
+                    <p class="text-muted">
+                        @Show.Area(activeChallan.ChargeableAreaSqft) at @Show.Options.Currency
+                        @activeChallan.RatePerSqft.ToString("#,0.##") per sq ft
+                    </p>
+                }
+                @if (Model.Quote != null)
+                {
+                    <div class="stat-value">@Show.Money(Model.Quote.Amount)</div>
+                    <p class="text-muted">
+                        @Show.Area(Model.Quote.ChargeableArea) at @Show.Options.Currency
+                        @Model.Quote.Plan.RatePerSqft.ToString("#,0.##") per sq ft
+                        (@Model.Quote.Plan.ChargeBasis.Label().ToLowerInvariant())@(Model.Quote.MinimumApplied ? ". The minimum charge applies." : "")
+                    </p>
+                    if (User.Is(StaffRole.ArchitectDepartment, StaffRole.AccountsDepartment))
+                    {
+                        <form method="post" action="@url/challan" class="mb-1">
+                            @Html.AntiForgeryToken()
+                            <button class="btn btn-primary">Generate challan</button>
+                        </form>
+                    }
+                }
+                @if (Model.QuoteError != null)
+                {
+                    <div class="alert alert-warning">@Model.QuoteError</div>
+                }
+                @if (architect && request.PaymentStatus is not (PaymentStatus.Paid or PaymentStatus.ChallanGenerated))
+                {
+                    <form method="post" action="@url/covered-area" class="filter-row mb-1">
+                        @Html.AntiForgeryToken()
+                        <input
+                            name="coveredArea"
+                            type="number"
+                            min="1"
+                            step="0.01"
+                            class="form-control"
+                            value="@request.CoveredAreaSqft?.ToString("0.##")"
+                            placeholder="Covered area, sq ft"
+                            aria-label="Covered area in sq ft" />
+                        <button class="btn btn-outline-primary">Save</button>
+                    </form>
+                }
+                @foreach (var challan in request.Challans)
+                {
+                    <div class="d-flex justify-content-between align-items-center py-50 border-top">
+                        <div>
+                            @if (User.Is(StaffRole.AccountsDepartment, StaffRole.ArchitectDepartment, StaffRole.DepartmentHead))
                             {
-                                <form method="post" action="@url/documents/@d.Id/verify">@Html.AntiForgeryToken()<button class="btn btn-sm btn-outline-secondary">Start check</button></form>
+                                <a href="/staff/challans/@challan.Id">@challan.ChallanNo</a>
                             }
-                            <form method="post" action="@url/documents/@d.Id/review">@Html.AntiForgeryToken()<input type="hidden" name="accept" value="true" /><button class="btn btn-sm btn-success">Accept</button></form>
-                            <details class="reject"><summary class="btn btn-sm btn-outline-danger">Reject</summary>
-                                <form method="post" action="@url/documents/@d.Id/review">@Html.AntiForgeryToken()<input type="hidden" name="accept" value="false" />
-                                    <input name="remarks" class="form-control form-control-sm" placeholder="What must the customer correct?" aria-label="Remark" maxlength="1000" required /><button class="btn btn-sm btn-danger">Reject</button></form></details>
-                        }
-                    </div></td></tr>
-            }
-            </tbody></table></div>
-        @if (architect)
-        {
-            <form method="post" action="@url/documents" class="card-footer filter-row">@Html.AntiForgeryToken()
-                <input name="name" class="form-control" placeholder="Another document for this request" aria-label="Document name" maxlength="200" required />
-                <label class="form-check mb-0"><input type="checkbox" class="form-check-input" name="mandatory" value="true" checked /> Mandatory</label>
-                <button class="btn btn-outline-primary">Add</button></form>
-        }
-    </div>
-
-</section>
-<section class="tab-pane" id="pane-payment" role="tabpanel" aria-labelledby="open-payment" tabindex="-1">
-    <div class="card" id="fee" data-live><h2 class="card-header h5">Fee and challan</h2><div class="card-body">
-        @if (activeChallan != null)
-        {
-            <div class="stat-value">@Show.Money(activeChallan.Amount)</div>
-            <p class="text-muted">@Show.Area(activeChallan.ChargeableAreaSqft) at @Show.Options.Currency @activeChallan.RatePerSqft.ToString("#,0.##") per sq ft</p>
-        }
-        @if (Model.Quote is { } q)
-        {
-            <div class="stat-value">@Show.Money(q.Amount)</div>
-            <p class="text-muted">@Show.Area(q.ChargeableArea) at @Show.Options.Currency @q.Plan.RatePerSqft.ToString("#,0.##") per sq ft (@q.Plan.ChargeBasis.Label().ToLowerInvariant())@(q.MinimumApplied ? ". The minimum charge applies." : "")</p>
-            @if (User.Is(StaffRole.ArchitectDepartment, StaffRole.AccountsDepartment))
-            {
-                <form method="post" action="@url/challan" class="mb-1">@Html.AntiForgeryToken()<button class="btn btn-primary">Generate challan</button></form>
-            }
-        }
-        @if (Model.QuoteError != null) { <div class="alert alert-warning">@Model.QuoteError</div> }
-        @if (architect && r.PaymentStatus is not (PaymentStatus.Paid or PaymentStatus.ChallanGenerated))
-        {
-            <form method="post" action="@url/covered-area" class="filter-row mb-1">@Html.AntiForgeryToken()
-                <input name="coveredArea" type="number" min="1" step="0.01" class="form-control" value="@r.CoveredAreaSqft?.ToString("0.##")" placeholder="Covered area, sq ft" aria-label="Covered area in sq ft" />
-                <button class="btn btn-outline-primary">Save</button></form>
-        }
-        @foreach (var c in r.Challans)
-        {
-            <div class="d-flex justify-content-between align-items-center py-50 border-top"><div>
-                @if (User.Is(StaffRole.AccountsDepartment, StaffRole.ArchitectDepartment, StaffRole.DepartmentHead)) { <a href="/staff/challans/@c.Id">@c.ChallanNo</a> } else { @c.ChallanNo }
-                <div class="small text-muted">Due @Show.Date(c.DueDate)</div></div>@Show.Badge(c.Status)</div>
-        }
-    </div></div>
-</section>
-<section class="tab-pane" id="pane-messages" role="tabpanel" aria-labelledby="open-messages" tabindex="-1">
-    <div class="card"><h2 class="card-header h5">Messages with the customer</h2><div class="card-body">
-        <partial name="_Messages" model="new MessagesModel(r, false)" />
-        @if (r.PortalAccountId == null || r.PaymentStatus != PaymentStatus.Paid) { <p class="small text-muted mt-1 mb-0">Messages open once payment is verified and the customer can use the portal.</p> }
-        else if (verifier)
-        {
-            <form method="post" action="@url/messages" enctype="multipart/form-data" class="mt-1">@Html.AntiForgeryToken()
-                <textarea name="body" class="form-control mb-50" rows="3" maxlength="4000" placeholder="Write to the customer" aria-label="Message" required></textarea>
-                <div class="filter-row"><input type="file" name="file" class="form-control" accept=".pdf,.jpg,.jpeg,.png" aria-label="Attachment" />
-                    <label class="form-check mb-0"><input type="checkbox" class="form-check-input" name="needsAnswer" value="true" /> Needs an answer</label>
-                    <button class="btn btn-primary">Send</button></div></form>
-        }
-    </div></div>
-
-</section>
-<section class="tab-pane" id="pane-drawings" role="tabpanel" aria-labelledby="open-drawings" tabindex="-1">
-    <div class="card"><h2 class="card-header h5">Drawings</h2><div class="card-body">
-        <partial name="_Drawings" model="new MessagesModel(r, false)" />
-        @if (architect && r.Status is RequestStatus.DrawingInProgress or RequestStatus.DrawingUploaded && architect)
-        {
-            <form method="post" action="@url/drawings" enctype="multipart/form-data" class="filter-row">@Html.AntiForgeryToken()
-                <input name="title" class="form-control" placeholder="Title, for example Ground floor plan" aria-label="Drawing title" maxlength="200" required />
-                <select name="discipline" class="form-select" aria-label="Discipline"><option value="Architecture">Architecture</option><option value="Structure">Structure</option><option value="Mep">MEP</option></select>
-                <input type="file" name="file" class="form-control" accept=".pdf,.dwg,.dxf,.jpg,.jpeg,.png" aria-label="Drawing file" required />
-                <label class="form-check mb-0"><input type="checkbox" class="form-check-input" name="share" value="true" /> Share with customer</label>
-                <button class="btn btn-primary">Upload</button></form>
-        }
-    </div></div>
-</section>
-@if (Model.Inspections != null)
-{
-<section class="tab-pane" id="pane-inspections" role="tabpanel" aria-labelledby="open-inspections" tabindex="-1">
-    <partial name="_InspectionStages" model="Model.Inspections" />
-</section>
-}
-@if (r.PortalAccount != null)
-{
-<section class="tab-pane" id="pane-access" role="tabpanel" aria-labelledby="open-access" tabindex="-1">
-    @if (r.PortalAccount is { } a)
+                            else
+                            {
+                                @challan.ChallanNo
+                            }
+                            <div class="small text-muted">Due @Show.Date(challan.DueDate)</div>
+                        </div>
+                        @Show.Badge(challan.Status)
+                    </div>
+                }
+            </div>
+        </div>
+    </section>
+    <section
+        class="tab-pane"
+        id="pane-messages"
+        role="tabpanel"
+        aria-labelledby="open-messages"
+        tabindex="-1">
+        <div class="card">
+            <h2 class="card-header h5">Messages with the customer</h2>
+            <div class="card-body">
+                <partial name="_Messages" model="new MessagesModel(request, false)" />
+                @if (request.PortalAccountId == null || request.PaymentStatus != PaymentStatus.Paid)
+                {
+                    <p class="small text-muted mt-1 mb-0">
+                        Messages open once payment is verified and the customer can use the portal.
+                    </p>
+                }
+                else if (verifier)
+                {
+                    <form method="post" action="@url/messages" enctype="multipart/form-data" class="mt-1">
+                        @Html.AntiForgeryToken()
+                        <textarea
+                            name="body"
+                            class="form-control mb-50"
+                            rows="3"
+                            maxlength="4000"
+                            placeholder="Write to the customer"
+                            aria-label="Message"
+                            required></textarea>
+                        <div class="filter-row">
+                            <input
+                                type="file"
+                                name="file"
+                                class="form-control"
+                                accept=".pdf,.jpg,.jpeg,.png"
+                                aria-label="Attachment" />
+                            <label class="form-check mb-0">
+                                <input
+                                    type="checkbox"
+                                    class="form-check-input"
+                                    name="needsAnswer"
+                                    value="true" />
+                                Needs an answer
+                            </label>
+                            <button class="btn btn-primary">Send</button>
+                        </div>
+                    </form>
+                }
+            </div>
+        </div>
+    </section>
+    <section
+        class="tab-pane"
+        id="pane-drawings"
+        role="tabpanel"
+        aria-labelledby="open-drawings"
+        tabindex="-1">
+        <div class="card">
+            <h2 class="card-header h5">Drawings</h2>
+            <div class="card-body">
+                <partial name="_Drawings" model="new MessagesModel(request, false)" />
+                @if (architect && request.Status is RequestStatus.DrawingInProgress or RequestStatus.DrawingUploaded && architect)
+                {
+                    <form
+                        method="post"
+                        action="@url/drawings"
+                        enctype="multipart/form-data"
+                        class="filter-row">
+                        @Html.AntiForgeryToken()
+                        <input
+                            name="title"
+                            class="form-control"
+                            placeholder="Title, for example Ground floor plan"
+                            aria-label="Drawing title"
+                            maxlength="200"
+                            required />
+                        <select name="discipline" class="form-select" aria-label="Discipline">
+                            <option value="Architecture">Architecture</option>
+                            <option value="Structure">Structure</option>
+                            <option value="Mep">MEP</option>
+                        </select>
+                        <input
+                            type="file"
+                            name="file"
+                            class="form-control"
+                            accept=".pdf,.dwg,.dxf,.jpg,.jpeg,.png"
+                            aria-label="Drawing file"
+                            required />
+                        <label class="form-check mb-0">
+                            <input type="checkbox" class="form-check-input" name="share" value="true" />
+                            Share with customer
+                        </label>
+                        <button class="btn btn-primary">Upload</button>
+                    </form>
+                }
+            </div>
+        </div>
+    </section>
+    @if (Model.Inspections != null)
     {
-        <div class="card"><div class="card-header"><h2 class="h5 mb-0">Customer portal</h2>@if (User.Is(StaffRole.ArchitectDepartment, StaffRole.DocumentVerificationOfficer, StaffRole.SystemAdministrator, StaffRole.DepartmentHead)) { <a href="/staff/customers/@a.Id">Account</a> }</div><div class="card-body">
-            <p>@if (a.Blocked) { <span class="badge rounded-pill badge-light-danger">Blocked</span> } else if (a.ActivatedUtc == null) { <span class="badge rounded-pill badge-light-warning">Not signed in yet</span> } else { <span class="badge rounded-pill badge-light-success">Active</span> }
-                <span class="small text-muted">Last sign-in: @Show.Time(a.LastLoginUtc)</span></p>
-            @if (User.Is(StaffRole.ArchitectDepartment))
-            {
-                <form method="post" action="@url/portal/contact" class="mb-1">@Html.AntiForgeryToken()
-                    <label class="form-label" for="mob">Number for sign-in codes</label><div class="d-flex gap-50"><input id="mob" name="contactNo" value="@a.ContactNo" class="form-control" maxlength="20" /><button class="btn btn-outline-primary">Save</button></div></form>
-                if (!a.Blocked) { <form method="post" action="@url/portal/code" class="d-inline">@Html.AntiForgeryToken()<button class="btn btn-sm btn-outline-secondary">Give a sign-in code</button></form> }
-            }
-            @if (User.Is(StaffRole.ArchitectDepartment, StaffRole.SystemAdministrator))
-            {
-                <form method="post" action="@url/portal/block" class="d-inline">@Html.AntiForgeryToken()<input type="hidden" name="blocked" value="@(a.Blocked ? "false" : "true")" /><button class="btn btn-sm btn-outline-danger">@(a.Blocked ? "Unblock" : "Block access")</button></form>
-            }
-        </div></div>
+        <section
+            class="tab-pane"
+            id="pane-inspections"
+            role="tabpanel"
+            aria-labelledby="open-inspections"
+            tabindex="-1">
+            <partial name="_InspectionStages" model="Model.Inspections" />
+        </section>
     }
-</section>
-}
-<section class="tab-pane" id="pane-history" role="tabpanel" aria-labelledby="open-history" tabindex="-1">
-    <partial name="_Timeline" model="r" />
-</section>
+    @if (request.PortalAccount != null)
+    {
+        var account = request.PortalAccount;
+        <section
+            class="tab-pane"
+            id="pane-access"
+            role="tabpanel"
+            aria-labelledby="open-access"
+            tabindex="-1">
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="h5 mb-0">Customer portal</h2>
+                    @if (seesCustomers)
+                    {
+                        <a href="/staff/customers/@account.Id">Account</a>
+                    }
+                </div>
+                <div class="card-body">
+                    <p>
+                        @Show.AccountBadge(account)
+                        <span class="small text-muted">Last sign-in: @Show.Time(account.LastLoginUtc)</span>
+                    </p>
+                    @if (User.Is(StaffRole.ArchitectDepartment))
+                    {
+                        <form method="post" action="@url/portal/contact" class="mb-1">
+                            @Html.AntiForgeryToken()
+                            <label class="form-label" for="mob">Number for sign-in codes</label>
+                            <div class="d-flex gap-50">
+                                <input
+                                    id="mob"
+                                    name="contactNo"
+                                    value="@account.ContactNo"
+                                    class="form-control"
+                                    maxlength="20" />
+                                <button class="btn btn-outline-primary">Save</button>
+                            </div>
+                        </form>
+                        if (!account.Blocked)
+                        {
+                            <form method="post" action="@url/portal/code" class="d-inline">
+                                @Html.AntiForgeryToken()
+                                <button class="btn btn-sm btn-outline-secondary">
+                                    Give a sign-in code
+                                </button>
+                            </form>
+                        }
+                    }
+                    @if (User.Is(StaffRole.ArchitectDepartment, StaffRole.SystemAdministrator))
+                    {
+                        <form method="post" action="@url/portal/block" class="d-inline">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="blocked" value="@(account.Blocked ? "false" : "true")" />
+                            <button class="btn btn-sm btn-outline-danger">
+                                @(account.Blocked ? "Unblock" : "Block access")
+                            </button>
+                        </form>
+                    }
+                </div>
+            </div>
+        </section>
+    }
+    <section class="tab-pane" id="pane-history" role="tabpanel" aria-labelledby="open-history" tabindex="-1">
+        <partial name="_Timeline" model="request" />
+    </section>
 </div>

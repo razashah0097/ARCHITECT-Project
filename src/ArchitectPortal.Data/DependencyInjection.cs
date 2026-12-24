@@ -11,15 +11,24 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddPortalData(this IServiceCollection services, IConfiguration config)
     {
-        var connection = config.GetConnectionString("Portal")
-            ?? throw new InvalidOperationException("ConnectionStrings:Portal is not set.");
-        services.AddDbContext<PortalDbContext>(o => o.UseSqlServer(connection, s => s.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery)));
+        var connection = config.GetConnectionString("Portal");
+        if (connection == null)
+        {
+            throw new InvalidOperationException("ConnectionStrings:Portal is not set.");
+        }
+
+        services.AddDbContext<PortalDbContext>(o =>
+            o.UseSqlServer(connection, s => s.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery))
+        );
         services.AddScoped<IPortalDb>(p => p.GetRequiredService<PortalDbContext>());
         services.Configure<PlotSourceOptions>(config.GetSection("PlotSource"));
         // Without its own connection string, the plot view is expected in the portal database.
         services.PostConfigure<PlotSourceOptions>(o =>
         {
-            if (string.IsNullOrWhiteSpace(o.ConnectionString)) o.ConnectionString = connection;
+            if (string.IsNullOrWhiteSpace(o.ConnectionString))
+            {
+                o.ConnectionString = connection;
+            }
         });
         services.AddSingleton<IPlotDirectory, PlotDirectory>();
         services.Configure<FileStorageOptions>(config.GetSection("FileStorage"));

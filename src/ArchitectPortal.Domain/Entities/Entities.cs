@@ -9,6 +9,7 @@ public class StaffUser
     public required string FullName { get; set; }
     public StaffRole Role { get; set; }
     public string PasswordHash { get; set; } = "";
+
     /// <summary>Changes with the password, role or active flag, which signs out existing sessions.</summary>
     public string SecurityStamp { get; set; } = Guid.NewGuid().ToString("N");
     public bool Active { get; set; } = true;
@@ -25,6 +26,7 @@ public class DocumentType
     public string? Description { get; set; }
     public bool Mandatory { get; set; } = true;
     public bool Active { get; set; } = true;
+
     /// <summary>Asked for only when the customer's own architect makes the design.</summary>
     public bool OutOfHouseOnly { get; set; }
     public int SortOrder { get; set; }
@@ -33,12 +35,14 @@ public class DocumentType
 public class FeePlan
 {
     public int PlanId { get; set; }
+
     /// <summary>Empty means every project.</summary>
     public string? ProjectId { get; set; }
     public required string PlotSize { get; set; }
     public decimal RatePerSqft { get; set; }
     public decimal MinAmount { get; set; }
     public ChargeBasis ChargeBasis { get; set; } = ChargeBasis.PlotArea;
+
     /// <summary>Share of the area that is charged, 100 by default.</summary>
     public decimal AreaPercent { get; set; } = 100;
     public DateOnly EffectiveFrom { get; set; }
@@ -113,6 +117,7 @@ public class StoredFile
     public int Id { get; set; }
     public int RequestId { get; set; }
     public ArchRequest? Request { get; set; }
+
     /// <summary>Set for checklist documents. Replaced files stay on record against the same document.</summary>
     public int? RequestDocumentId { get; set; }
     public int? InspectionId { get; set; }
@@ -159,6 +164,7 @@ public class AccessCode
     public DateTime ExpiresUtc { get; set; }
     public DateTime? UsedUtc { get; set; }
     public int FailedAttempts { get; set; }
+
     /// <summary>Set when the code was handed out at the counter rather than sent by SMS.</summary>
     public string? IssuedByStaff { get; set; }
     public byte[] RowVersion { get; set; } = [];
@@ -178,6 +184,7 @@ public class RequestMessage
     public int? AttachmentId { get; set; }
     public StoredFile? Attachment { get; set; }
     public DateTime SentUtc { get; set; }
+
     /// <summary>Information requests only: when the customer answered.</summary>
     public DateTime? AnsweredUtc { get; set; }
 }
@@ -212,6 +219,7 @@ public class Notification
     public int? StaffUserId { get; set; }
     public int? PortalAccountId { get; set; }
     public int? RequestId { get; set; }
+
     /// <summary>Page to open, when it is not the request itself. Starts after /staff or /portal.</summary>
     public string? Link { get; set; }
     public required string Title { get; set; }
@@ -229,6 +237,7 @@ public class AuditLog
     public required string Action { get; set; }
     public required string Entity { get; set; }
     public string? EntityId { get; set; }
+
     /// <summary>JSON: field name to old and new value.</summary>
     public string? Changes { get; set; }
 }

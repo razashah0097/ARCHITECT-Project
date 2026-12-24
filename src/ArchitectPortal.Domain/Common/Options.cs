@@ -13,6 +13,7 @@ public class PortalOptions
     public int StaffIssuedCodeHours { get; set; } = 24;
     public long MaxDocumentBytes { get; set; } = 20 * 1024 * 1024;
     public long MaxDrawingBytes { get; set; } = 100 * 1024 * 1024;
+
     /// <summary>Shows the login code on screen. Honoured only in the Development environment.</summary>
     public bool ShowLoginCodeOnScreen { get; set; }
 }

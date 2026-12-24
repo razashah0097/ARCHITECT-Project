@@ -1,38 +1,109 @@
 @model NewRequestPage
-@{ ViewData["Title"] = "New request"; }
+@{
+    ViewData["Title"] = "New request";
+}
+
 <h1 class="h4 mb-2">New request</h1>
-@if (Model.Error != null) { <div class="alert alert-danger" role="alert">@Model.Error</div> }
-<div class="card"><h2 class="card-header h5">Find the plot</h2>
-    <form class="card-body filter-row align-items-end">
-        <div><label class="form-label" for="pn">Plot number</label><input id="pn" name="plotNo" value="@Model.PlotNo" class="form-control" autofocus /></div>
-        <div><label class="form-label" for="bl">Block (optional)</label><input id="bl" name="block" value="@Model.Block" class="form-control" /></div>
-        <div><label class="form-label" for="cn">or CNIC</label><input id="cn" name="cnic" value="@Model.Cnic" class="form-control" /></div>
-        <button class="btn btn-primary">Find</button>
-    </form></div>
-@if (Model.Plots is { Count: 0 }) { <div class="alert alert-warning">No plot matches. Check the plot number and block.</div> }
-@foreach (var p in Model.Plots ?? [])
+@if (Model.Error != null)
 {
-    <div class="card"><div class="card-body"><div class="row">
-        <div class="col-lg-7"><h2 class="h5">Plot @p.PlotNo, block @p.Block</h2><dl class="facts">
-            <dt>Customer</dt><dd>@p.CustomerName</dd><dt>CNIC</dt><dd>@PlotIdentity.FormatCnic(p.Cnic)</dd>
-            <dt>Contact</dt><dd>@(p.ContactNo ?? "Not on record")</dd><dt>Project</dt><dd>@p.ProjectName</dd>
-            <dt>Size</dt><dd>@p.PlotSize (@Show.Area(p.PlotAreaSqft))</dd><dt>Category</dt><dd>@(p.PlotCategory ?? "–")</dd></dl></div>
-        <div class="col-lg-5">
-            @if (Model.OpenRequests.TryGetValue(p.PlotRef, out var open))
-            {
-                <div class="alert alert-info">Request @open.RequestNo is already open for this plot.</div><a class="btn btn-outline-primary" href="/staff/requests/@open.Id">Open it</a>
-            }
-            else
-            {
-                <form method="post" action="/staff/requests/new">@Html.AntiForgeryToken()
-                    <input type="hidden" name="plotRef" value="@p.PlotRef" />
-                    <label class="form-label" for="ca-@p.PlotRef">Covered area in sq ft (if known)</label>
-                    <input id="ca-@p.PlotRef" name="coveredArea" type="number" min="1" step="0.01" class="form-control mb-1" />
-                    <details class="mb-1"><summary>Design information (can be filled in later)</summary><partial name="_DesignFields" model="new ArchRequest { PlotRef = p.PlotRef, ProjectId = p.ProjectId, ProjectName = p.ProjectName, PlotNo = p.PlotNo, Block = p.Block, PlotSize = p.PlotSize, CustomerName = p.CustomerName, Cnic = p.Cnic, NatureOfConstruction = p.PlotCategory }" /></details>
-                    <label class="form-label" for="no-@p.PlotRef">Internal notes (optional)</label>
-                    <textarea id="no-@p.PlotRef" name="notes" class="form-control mb-1" rows="2" maxlength="2000"></textarea>
-                    <button class="btn btn-primary">Create request</button>
-                </form>
-            }
-        </div></div></div></div>
+    <div class="alert alert-danger" role="alert">@Model.Error</div>
+}
+<div class="card">
+    <h2 class="card-header h5">Find the plot</h2>
+    <form class="card-body filter-row align-items-end">
+        <div>
+            <label class="form-label" for="pn">Plot number</label>
+            <input id="pn" name="plotNo" value="@Model.PlotNo" class="form-control" autofocus />
+        </div>
+        <div>
+            <label class="form-label" for="bl">Block (optional)</label>
+            <input id="bl" name="block" value="@Model.Block" class="form-control" />
+        </div>
+        <div>
+            <label class="form-label" for="cn">or CNIC</label>
+            <input id="cn" name="cnic" value="@Model.Cnic" class="form-control" />
+        </div>
+        <button class="btn btn-primary">Find</button>
+    </form>
+</div>
+@if (Model.Plots != null && Model.Plots.Count == 0)
+{
+    <div class="alert alert-warning">No plot matches. Check the plot number and block.</div>
+}
+@foreach (var plot in Model.Plots ?? [])
+{
+    // An empty request, so that the design fields can be shown before the request exists.
+    var draft = new ArchRequest
+    {
+        PlotRef = plot.PlotRef,
+        ProjectId = plot.ProjectId,
+        ProjectName = plot.ProjectName,
+        PlotNo = plot.PlotNo,
+        Block = plot.Block,
+        PlotSize = plot.PlotSize,
+        CustomerName = plot.CustomerName,
+        Cnic = plot.Cnic,
+        NatureOfConstruction = plot.PlotCategory,
+    };
+    <div class="card">
+        <div class="card-body">
+            <div class="row">
+                <div class="col-lg-7">
+                    <h2 class="h5">Plot @plot.PlotNo, block @plot.Block</h2>
+                    <dl class="facts">
+                        <dt>Customer</dt>
+                        <dd>@plot.CustomerName</dd>
+                        <dt>CNIC</dt>
+                        <dd>@PlotIdentity.FormatCnic(plot.Cnic)</dd>
+                        <dt>Contact</dt>
+                        <dd>@(plot.ContactNo ?? "Not on record")</dd>
+                        <dt>Project</dt>
+                        <dd>@plot.ProjectName</dd>
+                        <dt>Size</dt>
+                        <dd>@plot.PlotSize (@Show.Area(plot.PlotAreaSqft))</dd>
+                        <dt>Category</dt>
+                        <dd>@(plot.PlotCategory ?? "–")</dd>
+                    </dl>
+                </div>
+                <div class="col-lg-5">
+                    @if (Model.OpenRequests.TryGetValue(plot.PlotRef, out var open))
+                    {
+                        <div class="alert alert-info">
+                            Request @open.RequestNo is already open for this plot.
+                        </div>
+                        <a class="btn btn-outline-primary" href="/staff/requests/@open.Id">Open it</a>
+                    }
+                    else
+                    {
+                        <form method="post" action="/staff/requests/new">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="plotRef" value="@plot.PlotRef" />
+                            <label class="form-label" for="ca-@plot.PlotRef">
+                                Covered area in sq ft (if known)
+                            </label>
+                            <input
+                                id="ca-@plot.PlotRef"
+                                name="coveredArea"
+                                type="number"
+                                min="1"
+                                step="0.01"
+                                class="form-control mb-1" />
+                            <details class="mb-1">
+                                <summary>Design information (can be filled in later)</summary>
+                                <partial name="_DesignFields" model="draft" />
+                            </details>
+                            <label class="form-label" for="no-@plot.PlotRef">Internal notes (optional)</label>
+                            <textarea
+                                id="no-@plot.PlotRef"
+                                name="notes"
+                                class="form-control mb-1"
+                                rows="2"
+                                maxlength="2000"></textarea>
+                            <button class="btn btn-primary">Create request</button>
+                        </form>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
 }

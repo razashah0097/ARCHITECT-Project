@@ -9,9 +9,18 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace ArchitectPortal.Data;
 
-public class PortalDbContext(DbContextOptions<PortalDbContext> options, ICurrentUser user, TimeProvider time)
-    : DbContext(options), IPortalDb
+public class PortalDbContext : DbContext, IPortalDb
 {
+    private readonly ICurrentUser _user;
+    private readonly TimeProvider _time;
+
+    public PortalDbContext(DbContextOptions<PortalDbContext> options, ICurrentUser user, TimeProvider time)
+        : base(options)
+    {
+        _user = user;
+        _time = time;
+    }
+
     public DbSet<StaffUser> StaffUsers => Set<StaffUser>();
     public DbSet<DocumentType> DocumentTypes => Set<DocumentType>();
     public DbSet<FeePlan> FeePlans => Set<FeePlan>();
@@ -32,39 +41,44 @@ public class PortalDbContext(DbContextOptions<PortalDbContext> options, ICurrent
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
 
-    protected override void ConfigureConventions(ModelConfigurationBuilder c)
+    protected override void ConfigureConventions(ModelConfigurationBuilder configuration)
     {
-        c.Properties<string>().HaveMaxLength(200);
-        c.Properties<decimal>().HavePrecision(18, 2);
+        configuration.Properties<string>().HaveMaxLength(200);
+        configuration.Properties<decimal>().HavePrecision(18, 2);
     }
 
-    protected override void OnModelCreating(ModelBuilder b)
+    protected override void OnModelCreating(ModelBuilder builder)
     {
-        b.HasSequence<long>("ARCH_REQUEST_NO_SEQ");
-        b.HasSequence<long>("ARCH_CHALLAN_NO_SEQ");
-        b.HasSequence<long>("ARCH_INSPECTION_NO_SEQ");
+        builder.HasSequence<long>("ARCH_REQUEST_NO_SEQ");
+        builder.HasSequence<long>("ARCH_CHALLAN_NO_SEQ");
+        builder.HasSequence<long>("ARCH_INSPECTION_NO_SEQ");
 
-        b.Entity<StaffUser>(e =>
+        builder.Entity<StaffUser>(e =>
         {
             e.ToTable("ARCH_STAFF_USER");
             e.HasIndex(x => x.UserName).IsUnique();
             e.Property(x => x.PasswordHash).HasMaxLength(500);
         });
-        b.Entity<DocumentType>(e =>
+        builder.Entity<DocumentType>(e =>
         {
             e.ToTable("ARCH_DOCUMENT_TYPE");
             e.HasIndex(x => x.Name).IsUnique();
             e.Property(x => x.Description).HasMaxLength(500);
         });
-        b.Entity<FeePlan>(e =>
+        builder.Entity<FeePlan>(e =>
         {
             e.ToTable("ARCH_FEE_PLAN");
             e.HasKey(x => x.PlanId);
             e.Property(x => x.ProjectId).HasMaxLength(50);
             e.Property(x => x.PlotSize).HasMaxLength(50);
-            e.HasIndex(x => new { x.PlotSize, x.ProjectId, x.EffectiveFrom });
+            e.HasIndex(x => new
+            {
+                x.PlotSize,
+                x.ProjectId,
+                x.EffectiveFrom,
+            });
         });
-        b.Entity<ArchRequest>(e =>
+        builder.Entity<ArchRequest>(e =>
         {
             e.ToTable("ARCH_REQUEST");
             e.Ignore(x => x.IsClosed);
@@ -72,7 +86,10 @@ public class PortalDbContext(DbContextOptions<PortalDbContext> options, ICurrent
             e.HasIndex(x => new { x.PlotNo, x.Block });
             e.HasIndex(x => x.Status);
             // One open request per plot, also when two people press the button together.
-            e.HasIndex(x => x.PlotRef).IsUnique().HasFilter("[STATUS] < 8").HasDatabaseName("UX_ARCH_REQUEST_OPEN_PLOT");
+            e.HasIndex(x => x.PlotRef)
+                .IsUnique()
+                .HasFilter("[STATUS] < 8")
+                .HasDatabaseName("UX_ARCH_REQUEST_OPEN_PLOT");
             e.Property(x => x.RequestNo).HasMaxLength(30);
             e.Property(x => x.Cnic).HasMaxLength(20);
             e.Property(x => x.ContactNo).HasMaxLength(30);
@@ -82,7 +99,7 @@ public class PortalDbContext(DbContextOptions<PortalDbContext> options, ICurrent
             e.HasOne(x => x.PortalAccount).WithMany().HasForeignKey(x => x.PortalAccountId);
             e.HasMany(x => x.History).WithOne().HasForeignKey(x => x.RequestId);
         });
-        b.Entity<RequestDocument>(e =>
+        builder.Entity<RequestDocument>(e =>
         {
             e.ToTable("ARCH_REQUEST_DOCUMENT");
             e.Property(x => x.Remarks).HasMaxLength(1000);
@@ -91,13 +108,13 @@ public class PortalDbContext(DbContextOptions<PortalDbContext> options, ICurrent
             e.HasOne(x => x.CurrentFile).WithMany().HasForeignKey(x => x.CurrentFileId);
             e.HasOne<DocumentType>().WithMany().HasForeignKey(x => x.DocumentTypeId);
         });
-        b.Entity<StoredFile>(e =>
+        builder.Entity<StoredFile>(e =>
         {
             e.ToTable("ARCH_FILE");
             e.HasOne(x => x.Request).WithMany().HasForeignKey(x => x.RequestId);
             e.HasIndex(x => x.RequestDocumentId);
         });
-        b.Entity<Challan>(e =>
+        builder.Entity<Challan>(e =>
         {
             e.ToTable("ARCH_CHALLAN");
             e.HasIndex(x => x.ChallanNo).IsUnique();
@@ -111,43 +128,52 @@ public class PortalDbContext(DbContextOptions<PortalDbContext> options, ICurrent
             e.HasOne(x => x.Request).WithMany(x => x.Challans).HasForeignKey(x => x.RequestId);
             e.HasOne(x => x.FeePlan).WithMany().HasForeignKey(x => x.FeePlanId);
         });
-        b.Entity<PortalAccount>(e =>
+        builder.Entity<PortalAccount>(e =>
         {
             e.ToTable("ARCH_PORTAL_ACCOUNT");
             Customer(e);
-            e.HasIndex(x => new { x.PlotNo, x.Block, x.Cnic }).IsUnique();
+            e.HasIndex(x => new
+                {
+                    x.PlotNo,
+                    x.Block,
+                    x.Cnic,
+                })
+                .IsUnique();
             e.HasIndex(x => x.UserName).IsUnique().HasFilter("[USER_NAME] IS NOT NULL");
         });
-        b.Entity<SignUp>(e =>
+        builder.Entity<SignUp>(e =>
         {
             e.ToTable("ARCH_SIGN_UP");
             Customer(e);
             e.HasIndex(x => x.Status);
             // A waiting sign-up holds its user name. A rejected one gives it back.
-            e.HasIndex(x => x.UserName).IsUnique().HasFilter("[STATUS] = 1").HasDatabaseName("UX_ARCH_SIGN_UP_WAITING_NAME");
+            e.HasIndex(x => x.UserName)
+                .IsUnique()
+                .HasFilter("[STATUS] = 1")
+                .HasDatabaseName("UX_ARCH_SIGN_UP_WAITING_NAME");
             e.Property(x => x.Remarks).HasMaxLength(1000);
             e.Property(x => x.RowVersion).IsRowVersion();
             e.HasOne(x => x.PortalAccount).WithMany().HasForeignKey(x => x.PortalAccountId);
             e.HasMany(x => x.Files).WithOne().HasForeignKey(x => x.SignUpId);
         });
-        b.Entity<CustomerFile>(e =>
+        builder.Entity<CustomerFile>(e =>
         {
             e.ToTable("ARCH_CUSTOMER_FILE");
             e.HasOne(x => x.PortalAccount).WithMany().HasForeignKey(x => x.PortalAccountId);
         });
-        b.Entity<InspectionStage>(e =>
+        builder.Entity<InspectionStage>(e =>
         {
             e.ToTable("ARCH_INSPECTION_STAGE");
             e.HasIndex(x => x.Name).IsUnique();
             e.Property(x => x.Scope).HasMaxLength(1000);
             e.HasMany(x => x.Items).WithOne().HasForeignKey(x => x.StageId);
         });
-        b.Entity<InspectionStageItem>(e =>
+        builder.Entity<InspectionStageItem>(e =>
         {
             e.ToTable("ARCH_INSPECTION_STAGE_ITEM");
             e.Property(x => x.Text).HasMaxLength(500);
         });
-        b.Entity<Inspection>(e =>
+        builder.Entity<Inspection>(e =>
         {
             e.ToTable("ARCH_INSPECTION");
             e.Ignore(x => x.IsOpen);
@@ -155,7 +181,10 @@ public class PortalDbContext(DbContextOptions<PortalDbContext> options, ICurrent
             e.HasIndex(x => x.InspectionNo).IsUnique();
             e.HasIndex(x => x.Status);
             // One open visit per stage of a request.
-            e.HasIndex(x => new { x.RequestId, x.StageId }).IsUnique().HasFilter("[STATUS] < 3").HasDatabaseName("UX_ARCH_INSPECTION_OPEN");
+            e.HasIndex(x => new { x.RequestId, x.StageId })
+                .IsUnique()
+                .HasFilter("[STATUS] < 3")
+                .HasDatabaseName("UX_ARCH_INSPECTION_OPEN");
             e.Property(x => x.InspectionNo).HasMaxLength(30);
             e.Property(x => x.ClientNote).HasMaxLength(2000);
             e.Property(x => x.Observations).HasMaxLength(4000);
@@ -168,19 +197,19 @@ public class PortalDbContext(DbContextOptions<PortalDbContext> options, ICurrent
             e.HasMany(x => x.Checks).WithOne().HasForeignKey(x => x.InspectionId);
             e.HasMany(x => x.Files).WithOne().HasForeignKey(x => x.InspectionId);
         });
-        b.Entity<InspectionCheck>(e =>
+        builder.Entity<InspectionCheck>(e =>
         {
             e.ToTable("ARCH_INSPECTION_CHECK");
             e.Property(x => x.Text).HasMaxLength(500);
             e.Property(x => x.Remark).HasMaxLength(1000);
         });
-        b.Entity<AccessCode>(e =>
+        builder.Entity<AccessCode>(e =>
         {
             e.ToTable("ARCH_ACCESS_CODE");
             e.Property(x => x.RowVersion).IsRowVersion();
             e.HasIndex(x => new { x.PortalAccountId, x.CreatedUtc });
         });
-        b.Entity<RequestMessage>(e =>
+        builder.Entity<RequestMessage>(e =>
         {
             e.ToTable("ARCH_MESSAGE");
             e.Property(x => x.Body).HasMaxLength(4000);
@@ -188,19 +217,25 @@ public class PortalDbContext(DbContextOptions<PortalDbContext> options, ICurrent
             e.HasOne(x => x.ReplyTo).WithMany().HasForeignKey(x => x.ReplyToId);
             e.HasOne(x => x.Attachment).WithMany().HasForeignKey(x => x.AttachmentId);
         });
-        b.Entity<StatusHistory>(e =>
+        builder.Entity<StatusHistory>(e =>
         {
             e.ToTable("ARCH_STATUS_HISTORY");
             e.Property(x => x.Note).HasMaxLength(1000);
         });
-        b.Entity<Drawing>(e =>
+        builder.Entity<Drawing>(e =>
         {
             e.ToTable("ARCH_DRAWING");
             e.HasOne(x => x.Request).WithMany(x => x.Drawings).HasForeignKey(x => x.RequestId);
             e.HasOne(x => x.File).WithMany().HasForeignKey(x => x.FileId);
-            e.HasIndex(x => new { x.RequestId, x.Title, x.Version }).IsUnique();
+            e.HasIndex(x => new
+                {
+                    x.RequestId,
+                    x.Title,
+                    x.Version,
+                })
+                .IsUnique();
         });
-        b.Entity<Notification>(e =>
+        builder.Entity<Notification>(e =>
         {
             e.ToTable("ARCH_NOTIFICATION");
             e.Property(x => x.Body).HasMaxLength(500);
@@ -210,7 +245,7 @@ public class PortalDbContext(DbContextOptions<PortalDbContext> options, ICurrent
             e.HasOne<PortalAccount>().WithMany().HasForeignKey(x => x.PortalAccountId);
             e.HasOne<ArchRequest>().WithMany().HasForeignKey(x => x.RequestId);
         });
-        b.Entity<AuditLog>(e =>
+        builder.Entity<AuditLog>(e =>
         {
             e.ToTable("ARCH_AUDIT_LOG");
             e.Property(x => x.Changes).HasMaxLength(-1);
@@ -218,104 +253,197 @@ public class PortalDbContext(DbContextOptions<PortalDbContext> options, ICurrent
             e.HasIndex(x => new { x.Entity, x.EntityId });
         });
 
-        foreach (var t in b.Model.GetEntityTypes())
+        foreach (var entityType in builder.Model.GetEntityTypes())
         {
-            foreach (var p in t.GetProperties()) p.SetColumnName(ColumnName(p.Name));
+            foreach (var property in entityType.GetProperties())
+            {
+                property.SetColumnName(ColumnName(property.Name));
+            }
             // Records are kept, never removed by a cascade.
-            foreach (var fk in t.GetForeignKeys()) fk.DeleteBehavior = DeleteBehavior.Restrict;
+            foreach (var fk in entityType.GetForeignKeys())
+            {
+                fk.DeleteBehavior = DeleteBehavior.Restrict;
+            }
         }
     }
 
-    private static void Customer<T>(EntityTypeBuilder<T> e) where T : CustomerDetails
+    private static void Customer<T>(EntityTypeBuilder<T> entity)
+        where T : CustomerDetails
     {
-        e.Property(x => x.PlotNo).HasMaxLength(50);
-        e.Property(x => x.Block).HasMaxLength(50);
-        e.Property(x => x.Cnic).HasMaxLength(20);
-        e.Property(x => x.ContactNo).HasMaxLength(30);
-        e.Property(x => x.PhoneNo).HasMaxLength(30);
-        e.Property(x => x.RegistrationNo).HasMaxLength(50);
-        e.Property(x => x.UserName).HasMaxLength(50);
-        e.Property(x => x.PasswordHash).HasMaxLength(500);
-        e.Property(x => x.TemporaryAddress).HasMaxLength(500);
-        e.Property(x => x.PermanentAddress).HasMaxLength(500);
+        entity.Property(x => x.PlotNo).HasMaxLength(50);
+        entity.Property(x => x.Block).HasMaxLength(50);
+        entity.Property(x => x.Cnic).HasMaxLength(20);
+        entity.Property(x => x.ContactNo).HasMaxLength(30);
+        entity.Property(x => x.PhoneNo).HasMaxLength(30);
+        entity.Property(x => x.RegistrationNo).HasMaxLength(50);
+        entity.Property(x => x.UserName).HasMaxLength(50);
+        entity.Property(x => x.PasswordHash).HasMaxLength(500);
+        entity.Property(x => x.TemporaryAddress).HasMaxLength(500);
+        entity.Property(x => x.PermanentAddress).HasMaxLength(500);
     }
 
     /// <summary>"RatePerSqft" becomes "RATE_PER_SQFT", the style the specification uses.</summary>
     private static string ColumnName(string name)
     {
-        var s = new StringBuilder();
+        var text = new StringBuilder();
         for (var i = 0; i < name.Length; i++)
         {
-            if (i > 0 && char.IsUpper(name[i]) && !char.IsUpper(name[i - 1])) s.Append('_');
-            s.Append(char.ToUpperInvariant(name[i]));
+            if (i > 0 && char.IsUpper(name[i]) && !char.IsUpper(name[i - 1]))
+            {
+                text.Append('_');
+            }
+
+            text.Append(char.ToUpperInvariant(name[i]));
         }
-        return s.ToString();
+
+        return text.ToString();
     }
 
-    public Task<long> NextRequestNumberAsync(CancellationToken ct = default) =>
-        Database.SqlQueryRaw<long>("SELECT NEXT VALUE FOR ARCH_REQUEST_NO_SEQ AS Value").AsAsyncEnumerable().FirstAsync(ct).AsTask();
+    public Task<long> NextRequestNumberAsync(CancellationToken ct = default)
+    {
+        return Database
+            .SqlQueryRaw<long>("SELECT NEXT VALUE FOR ARCH_REQUEST_NO_SEQ AS Value")
+            .AsAsyncEnumerable()
+            .FirstAsync(ct)
+            .AsTask();
+    }
 
-    public Task<long> NextChallanNumberAsync(CancellationToken ct = default) =>
-        Database.SqlQueryRaw<long>("SELECT NEXT VALUE FOR ARCH_CHALLAN_NO_SEQ AS Value").AsAsyncEnumerable().FirstAsync(ct).AsTask();
+    public Task<long> NextChallanNumberAsync(CancellationToken ct = default)
+    {
+        return Database
+            .SqlQueryRaw<long>("SELECT NEXT VALUE FOR ARCH_CHALLAN_NO_SEQ AS Value")
+            .AsAsyncEnumerable()
+            .FirstAsync(ct)
+            .AsTask();
+    }
 
-    public Task<long> NextInspectionNumberAsync(CancellationToken ct = default) =>
-        Database.SqlQueryRaw<long>("SELECT NEXT VALUE FOR ARCH_INSPECTION_NO_SEQ AS Value").AsAsyncEnumerable().FirstAsync(ct).AsTask();
+    public Task<long> NextInspectionNumberAsync(CancellationToken ct = default)
+    {
+        return Database
+            .SqlQueryRaw<long>("SELECT NEXT VALUE FOR ARCH_INSPECTION_NO_SEQ AS Value")
+            .AsAsyncEnumerable()
+            .FirstAsync(ct)
+            .AsTask();
+    }
 
     // ---- Audit trail ----
 
-    private static readonly HashSet<string> NotAudited = [nameof(AuditLog), nameof(Notification), nameof(Domain.Entities.StatusHistory)];
-    private static readonly HashSet<string> Secret = [nameof(StaffUser.PasswordHash), nameof(StaffUser.SecurityStamp), nameof(AccessCode.CodeHash), nameof(StoredFile.StorageKey)];
+    private static readonly HashSet<string> NotAudited =
+    [
+        nameof(AuditLog),
+        nameof(Notification),
+        nameof(Domain.Entities.StatusHistory),
+    ];
+    private static readonly HashSet<string> Secret =
+    [
+        nameof(StaffUser.PasswordHash),
+        nameof(StaffUser.SecurityStamp),
+        nameof(AccessCode.CodeHash),
+        nameof(StoredFile.StorageKey),
+    ];
 
     /// <summary>Writes the change and its audit rows together: both are saved or neither is.</summary>
     public override async Task<int> SaveChangesAsync(CancellationToken ct = default)
     {
         ChangeTracker.DetectChanges();
-        var changes = ChangeTracker.Entries()
-            .Where(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted && !NotAudited.Contains(e.Metadata.ClrType.Name))
-            .Select(e => (Entry: e, Log: Describe(e))).ToList();
-        if (changes.Count == 0) return await base.SaveChangesAsync(ct);
+        var changes = ChangeTracker
+            .Entries()
+            .Where(e =>
+                e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted
+                && !NotAudited.Contains(e.Metadata.ClrType.Name)
+            )
+            .Select(e => (Entry: e, Log: Describe(e)))
+            .ToList();
+        if (changes.Count == 0)
+        {
+            return await base.SaveChangesAsync(ct);
+        }
 
         await using var tx = Database.CurrentTransaction == null ? await Database.BeginTransactionAsync(ct) : null;
         try
         {
-            var n = await base.SaveChangesAsync(ct);
+            var number = await base.SaveChangesAsync(ct);
             foreach (var (entry, log) in changes)
             {
                 // New rows have their key only after the first save.
-                log.EntityId = string.Join(",", entry.Metadata.FindPrimaryKey()!.Properties.Select(p => entry.Property(p.Name).CurrentValue));
+                log.EntityId = string.Join(
+                    ",",
+                    entry.Metadata.FindPrimaryKey()!.Properties.Select(p => entry.Property(p.Name).CurrentValue)
+                );
                 AuditLogs.Add(log);
             }
+
             await base.SaveChangesAsync(ct);
-            if (tx != null) await tx.CommitAsync(ct);
-            return n;
+            if (tx != null)
+            {
+                await tx.CommitAsync(ct);
+            }
+
+            return number;
         }
-        catch (DbUpdateException e) when (e is not DbUpdateConcurrencyException && e.InnerException is Microsoft.Data.SqlClient.SqlException { Number: 2601 or 2627 })
+        catch (DbUpdateException ex)
+            when (ex is not DbUpdateConcurrencyException
+                && ex.InnerException is Microsoft.Data.SqlClient.SqlException { Number: 2601 or 2627 }
+            )
         {
-            throw new DomainRuleException("Someone else has just saved the same thing. Refresh the page and check before trying again.");
+            throw new DomainRuleException(
+                "Someone else has just saved the same thing. Refresh the page and check before trying again."
+            );
         }
     }
 
-    public override int SaveChanges(bool acceptAllChangesOnSuccess) =>
-        throw new NotSupportedException("Use SaveChangesAsync, which writes the audit trail.");
-
-    private AuditLog Describe(EntityEntry e)
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
-        var fields = e.Properties
-            .Where(p => !p.Metadata.IsPrimaryKey() && !p.Metadata.IsConcurrencyToken && (e.State != EntityState.Modified || p.IsModified))
-            .Where(p => e.State == EntityState.Modified || (e.State == EntityState.Added ? p.CurrentValue : p.OriginalValue) != null)
-            .ToDictionary(p => p.Metadata.Name, object? (p) => Secret.Contains(p.Metadata.Name) ? "(hidden)"
-                : e.State switch
-                {
-                    EntityState.Added => Plain(p.CurrentValue),
-                    EntityState.Deleted => Plain(p.OriginalValue),
-                    _ => new { from = Plain(p.OriginalValue), to = Plain(p.CurrentValue) }
-                });
+        throw new NotSupportedException("Use SaveChangesAsync, which writes the audit trail.");
+    }
+
+    private AuditLog Describe(EntityEntry entry)
+    {
+        var fields = entry
+            .Properties.Where(p =>
+                !p.Metadata.IsPrimaryKey()
+                && !p.Metadata.IsConcurrencyToken
+                && (entry.State != EntityState.Modified || p.IsModified)
+            )
+            .Where(p =>
+                entry.State == EntityState.Modified
+                || (entry.State == EntityState.Added ? p.CurrentValue : p.OriginalValue) != null
+            )
+            .ToDictionary(p => p.Metadata.Name, p => DescribeValue(entry.State, p));
         return new AuditLog
         {
-            AtUtc = time.GetUtcNow().UtcDateTime, Actor = user.Name, IpAddress = user.IpAddress,
-            Action = e.State.ToString(), Entity = e.Metadata.ClrType.Name, Changes = JsonSerializer.Serialize(fields)
+            AtUtc = _time.GetUtcNow().UtcDateTime,
+            Actor = _user.Name,
+            IpAddress = _user.IpAddress,
+            Action = entry.State.ToString(),
+            Entity = entry.Metadata.ClrType.Name,
+            Changes = JsonSerializer.Serialize(fields),
         };
     }
 
-    private static object? Plain(object? v) => v is Enum x ? x.ToString() : v;
+    private static object? DescribeValue(EntityState state, PropertyEntry property)
+    {
+        if (Secret.Contains(property.Metadata.Name))
+        {
+            return "(hidden)";
+        }
+
+        if (state == EntityState.Added)
+        {
+            return Plain(property.CurrentValue);
+        }
+
+        if (state == EntityState.Deleted)
+        {
+            return Plain(property.OriginalValue);
+        }
+
+        return new { from = Plain(property.OriginalValue), to = Plain(property.CurrentValue) };
+    }
+
+    /// <summary>Statuses are written by name, not by number.</summary>
+    private static object? Plain(object? value)
+    {
+        return value is Enum ? value.ToString() : value;
+    }
 }

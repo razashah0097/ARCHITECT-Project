@@ -1,7 +1,13 @@
 @model (List<StoredFile> Files, string Root)
 <div class="photo-grid">
-    @foreach (var f in Model.Files)
+    @foreach (var file in Model.Files)
     {
-        <a href="@Model.Root/files/@f.Id?view=true" target="_blank" rel="noopener">@if (f.ContentType.StartsWith("image/")) { <img src="@Model.Root/files/@f.Id?view=true" alt="@f.OriginalName" loading="lazy" /> } @f.OriginalName<span class="d-block text-muted">@Show.Time(f.UploadedUtc)</span></a>
+        <a href="@Model.Root/files/@file.Id?view=true" target="_blank" rel="noopener">
+            @if (file.ContentType.StartsWith("image/"))
+            {
+                <img src="@Model.Root/files/@file.Id?view=true" alt="@file.OriginalName" loading="lazy" />
+            }
+            @file.OriginalName<span class="d-block text-muted">@Show.Time(file.UploadedUtc)</span>
+        </a>
     }
 </div>

@@ -1,12 +1,33 @@
 @model StaffLoginModel
-@{ Layout = "_AuthLayout"; ViewData["Title"] = "Staff sign in"; }
+@{
+    Layout = "_AuthLayout";
+    ViewData["Title"] = "Staff sign in";
+}
+
 <h1 class="h4 mb-2">Staff sign in</h1>
-<form method="post" action="/staff/login">@Html.AntiForgeryToken()
+<form method="post" action="/staff/login">
+    @Html.AntiForgeryToken()
     <input type="hidden" name="ReturnUrl" value="@Model.ReturnUrl" />
     <label class="form-label" for="u">User name</label>
-    <input id="u" name="UserName" value="@Model.UserName" class="form-control mb-1" autocomplete="username" required autofocus />
+    <input
+        id="u"
+        name="UserName"
+        value="@Model.UserName"
+        class="form-control mb-1"
+        autocomplete="username"
+        required
+        autofocus />
     <label class="form-label" for="p">Password</label>
-    <input id="p" name="Password" type="password" class="form-control mb-2" autocomplete="current-password" required />
+    <input
+        id="p"
+        name="Password"
+        type="password"
+        class="form-control mb-2"
+        autocomplete="current-password"
+        required />
     <button class="btn btn-primary w-100">Sign in</button>
 </form>
-@section Below { <a href="/portal/login">I am a customer</a> }
+@section Below
+{
+    <a href="/portal/login">I am a customer</a>
+}

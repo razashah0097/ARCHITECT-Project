@@ -1,52 +1,189 @@
 @model StagesPage
 @{
-    var r = Model.Request; var root = Model.Customer ? "/portal" : "/staff"; var url = $"{root}/requests/{r.Id}";
+    var request = Model.Request;
+    var root = Model.Customer ? "/portal" : "/staff";
+    var url = $"{root}/requests/{request.Id}";
     var mayAsk = Model.Customer || User.Is(StaffRole.ArchitectDepartment, StaffRole.StructuralEngineer, StaffRole.DepartmentHead);
     var maySetAside = !Model.Customer && User.Is(StaffRole.StructuralEngineer, StaffRole.DepartmentHead);
     var shown = Model.Stages.FirstOrDefault(s => !s.Cleared) ?? Model.Stages.LastOrDefault();
-    var n = 0;
+    var number = 0;
+
+    string When(Inspection visit)
+    {
+        if (visit.HasDecision && visit.InspectedOn != null)
+        {
+            return "inspected " + Show.Date(visit.InspectedOn);
+        }
+
+        if (visit.ScheduledDate != null)
+        {
+            return $"visit on {Show.Date(visit.ScheduledDate)}, {visit.ScheduledSlot?.Label().ToLowerInvariant()}";
+        }
+
+        return "asked for " + Show.Date(visit.PreferredDate);
+    }
 }
-<div class="alert alert-info">Requesting a visit is not an approval. Work goes past a stage only after it shows Released here.</div>
-<div class="card" id="stages" data-live><div class="stage-split">
-    <div class="nav stage-nav" role="tablist" aria-label="Stages">
-        @foreach (var s in Model.Stages)
-        {
-            n++;
-            <button type="button" class="nav-link @(s == shown ? "active" : "")" id="open-stage-@s.Stage.Id" role="tab" data-bs-toggle="tab" data-bs-target="#pane-stage-@s.Stage.Id" aria-controls="pane-stage-@s.Stage.Id" aria-selected="@(s == shown ? "true" : "false")">
-                <span>@n. @s.Stage.Name</span>@if (s.Latest != null) { @Show.Badge(s.Latest.Status) }</button>
-        }
+
+<div class="alert alert-info">
+    Requesting a visit is not an approval. Work goes past a stage only after it shows Released here.
+</div>
+<div class="card" id="stages" data-live>
+    <div class="stage-split">
+        <div class="nav stage-nav" role="tablist" aria-label="Stages">
+            @foreach (var state in Model.Stages)
+            {
+                number++;
+                <button
+                    type="button"
+                    class="nav-link @(state == shown ? "active" : "")"
+                    id="open-stage-@state.Stage.Id"
+                    role="tab"
+                    data-bs-toggle="tab"
+                    data-bs-target="#pane-stage-@state.Stage.Id"
+                    aria-controls="pane-stage-@state.Stage.Id"
+                    aria-selected="@(state == shown ? "true" : "false")">
+                    <span>@number. @state.Stage.Name</span>
+                    @if (state.Latest != null)
+                    {
+                        @Show.Badge(state.Latest.Status)
+                    }
+                </button>
+            }
+        </div>
+        <div class="tab-content">
+            @foreach (var state in Model.Stages)
+            {
+                var hasOpenVisit = state.Latest != null && state.Latest.IsOpen;
+                <section
+                    class="tab-pane @(state == shown ? "active" : "")"
+                    id="pane-stage-@state.Stage.Id"
+                    role="tabpanel"
+                    aria-labelledby="open-stage-@state.Stage.Id"
+                    tabindex="-1">
+                    <div class="stage-row">
+                        <div>
+                            <h2 class="h5 mb-25">@state.Stage.Name</h2>
+                            <div class="text-muted">@state.Stage.Scope</div>
+                        </div>
+                        <div>
+                            @if (state.Latest != null)
+                            {
+                                @Show.Badge(state.Latest.Status)
+                            }
+                        </div>
+                    </div>
+                    @if (state.Latest?.Status == InspectionStatus.Hold)
+                    {
+                        <p class="text-danger mt-1 mb-0">
+                            <strong>Stop the affected work.</strong> Do not cover it until the finding is
+                            resolved.
+                        </p>
+                    }
+                    @if (state.Latest?.Status == InspectionStatus.NotRequired)
+                    {
+                        <p class="mt-1 mb-0">Not needed for this plot: @state.Latest.Reason (@state.Latest.DecidedBy)</p>
+                    }
+                    @foreach (var visit in state.Visits.Where(visit => visit.Status != InspectionStatus.NotRequired))
+                    {
+                        <div class="mt-1">
+                            <a href="@root/inspections/@visit.Id">@visit.InspectionNo</a>, visit @visit.VisitNo:
+                            @Show.Badge(visit.Status)
+                            <span class="small text-muted">
+                                @When(visit)
+                            </span>
+                        </div>
+                    }
+                    @if (state.Blocker == null && mayAsk)
+                    {
+                        <details class="mt-1">
+                            <summary class="btn btn-primary">
+                                @(state.NeedsCorrection ? "Request re-inspection" : "Request a visit")
+                            </summary>
+                            <form
+                                method="post"
+                                action="@url/inspections"
+                                enctype="multipart/form-data"
+                                class="mt-1">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="stageId" value="@state.Stage.Id" />
+                                <div class="field-grid">
+                                    <label>
+                                        Preferred date
+                                        <input
+                                            name="date"
+                                            type="date"
+                                            min="@Model.Today"
+                                            class="form-control"
+                                            required />
+                                    </label>
+                                    <label>
+                                        Time
+                                        <select name="slot" class="form-select">
+                                            <option value="Morning">Morning</option>
+                                            <option value="Afternoon">Afternoon</option>
+                                        </select>
+                                    </label>
+                                    <label>
+                                        @(state.NeedsCorrection ? "Photos or records of the correction" : "Photos or records (optional)")
+                                        <input
+                                            name="files"
+                                            type="file"
+                                            class="form-control"
+                                            multiple
+                                            accept=".pdf,.jpg,.jpeg,.png"
+                                            required="@state.NeedsCorrection" />
+                                    </label>
+                                </div>
+                                <label class="form-label mt-1" for="note-@state.Stage.Id">
+                                    @(state.NeedsCorrection ? "What was corrected?" : "Note for the engineer (optional)")
+                                </label>
+                                <textarea
+                                    id="note-@state.Stage.Id"
+                                    name="note"
+                                    class="form-control"
+                                    rows="2"
+                                    maxlength="2000"
+                                    required="@state.NeedsCorrection"></textarea>
+                                <label class="form-check my-1">
+                                    <input
+                                        type="checkbox"
+                                        class="form-check-input"
+                                        name="ready"
+                                        value="true"
+                                        required />
+                                    The work is ready, uncovered and safe to reach
+                                </label>
+                                <button class="btn btn-primary">Send request</button>
+                            </form>
+                        </details>
+                    }
+                    else if (state.Blocker != null && !state.Cleared && !hasOpenVisit)
+                    {
+                        <p class="text-muted small mt-1 mb-0">@state.Blocker</p>
+                    }
+                    @if (state.Blocker == null && maySetAside && !state.NeedsCorrection)
+                    {
+                        <details class="mt-1">
+                            <summary class="small">Not needed for this plot</summary>
+                            <form
+                                method="post"
+                                action="@url/inspections/not-required"
+                                class="filter-row mt-50">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="stageId" value="@state.Stage.Id" />
+                                <input
+                                    name="reason"
+                                    class="form-control"
+                                    maxlength="1000"
+                                    placeholder="Why? The customer can see this"
+                                    aria-label="Reason"
+                                    required />
+                                <button class="btn btn-outline-secondary">Mark as not needed</button>
+                            </form>
+                        </details>
+                    }
+                </section>
+            }
+        </div>
     </div>
-    <div class="tab-content">
-        @foreach (var s in Model.Stages)
-        {
-            <section class="tab-pane @(s == shown ? "active" : "")" id="pane-stage-@s.Stage.Id" role="tabpanel" aria-labelledby="open-stage-@s.Stage.Id" tabindex="-1">
-        <div class="stage-row"><div><h2 class="h5 mb-25">@s.Stage.Name</h2><div class="text-muted">@s.Stage.Scope</div></div>
-            <div>@if (s.Latest != null) { @Show.Badge(s.Latest.Status) }</div></div>
-        @if (s.Latest?.Status == InspectionStatus.Hold) { <p class="text-danger mt-1 mb-0"><strong>Stop the affected work.</strong> Do not cover it until the finding is resolved.</p> }
-        @if (s.Latest is { Status: InspectionStatus.NotRequired } skip) { <p class="mt-1 mb-0">Not needed for this plot: @skip.Reason (@skip.DecidedBy)</p> }
-        @foreach (var v in s.Visits.Where(v => v.Status != InspectionStatus.NotRequired))
-        {
-            <div class="mt-1"><a href="@root/inspections/@v.Id">@v.InspectionNo</a>, visit @v.VisitNo: @Show.Badge(v.Status)
-                <span class="small text-muted">@(v.InspectedOn is { } on && v.HasDecision ? "inspected " + Show.Date(on) : v.ScheduledDate is { } d ? $"visit on {Show.Date(d)}, {v.ScheduledSlot!.Value.Label().ToLowerInvariant()}" : "asked for " + Show.Date(v.PreferredDate))</span></div>
-        }
-        @if (s.Blocker == null && mayAsk)
-        {
-            <details class="mt-1"><summary class="btn btn-primary">@(s.NeedsCorrection ? "Request re-inspection" : "Request a visit")</summary>
-                <form method="post" action="@url/inspections" enctype="multipart/form-data" class="mt-1">@Html.AntiForgeryToken()<input type="hidden" name="stageId" value="@s.Stage.Id" />
-                    <div class="field-grid"><label>Preferred date<input name="date" type="date" min="@Model.Today" class="form-control" required /></label>
-                        <label>Time<select name="slot" class="form-select"><option value="Morning">Morning</option><option value="Afternoon">Afternoon</option></select></label>
-                        <label>@(s.NeedsCorrection ? "Photos or records of the correction" : "Photos or records (optional)")<input name="files" type="file" class="form-control" multiple accept=".pdf,.jpg,.jpeg,.png" required="@s.NeedsCorrection" /></label></div>
-                    <label class="form-label mt-1" for="note-@s.Stage.Id">@(s.NeedsCorrection ? "What was corrected?" : "Note for the engineer (optional)")</label><textarea id="note-@s.Stage.Id" name="note" class="form-control" rows="2" maxlength="2000" required="@s.NeedsCorrection"></textarea>
-                    <label class="form-check my-1"><input type="checkbox" class="form-check-input" name="ready" value="true" required /> The work is ready, uncovered and safe to reach</label>
-                    <button class="btn btn-primary">Send request</button></form></details>
-        }
-        else if (s.Blocker != null && !s.Cleared && s.Latest is not { IsOpen: true }) { <p class="text-muted small mt-1 mb-0">@s.Blocker</p> }
-        @if (s.Blocker == null && maySetAside && !s.NeedsCorrection)
-        {
-            <details class="mt-1"><summary class="small">Not needed for this plot</summary><form method="post" action="@url/inspections/not-required" class="filter-row mt-50">@Html.AntiForgeryToken()<input type="hidden" name="stageId" value="@s.Stage.Id" />
-                <input name="reason" class="form-control" maxlength="1000" placeholder="Why? The customer can see this" aria-label="Reason" required /><button class="btn btn-outline-secondary">Mark as not needed</button></form></details>
-        }
-            </section>
-        }
-    </div>
-</div></div>
+</div>

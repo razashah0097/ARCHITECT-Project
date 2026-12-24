@@ -10,35 +10,108 @@ using Microsoft.EntityFrameworkCore;
 namespace ArchitectPortal.Web.Controllers;
 
 /// <summary>Customer accounts: sign-ups to check, and accounts staff create for a customer.</summary>
-[Route("staff/customers"), StaffOnly(StaffRole.ArchitectDepartment, StaffRole.DocumentVerificationOfficer, StaffRole.SystemAdministrator, StaffRole.DepartmentHead)]
-public class StaffCustomersController(
-    IPortalDb db, IPlotDirectory plots, CustomerAccountService accounts, PortalAccessService access,
-    IFileStore store, ICurrentUser user, TimeProvider time, ILogger<StaffCustomersController> log) : Controller
+[Route("staff/customers")]
+[StaffOnly(
+    StaffRole.ArchitectDepartment,
+    StaffRole.DocumentVerificationOfficer,
+    StaffRole.SystemAdministrator,
+    StaffRole.DepartmentHead
+)]
+public class StaffCustomersController : Controller
 {
-    [HttpGet("")]
-    public async Task<IActionResult> Index(string? q, bool accounts = false, int page = 1, CancellationToken ct = default)
+    private readonly IPortalDb _db;
+    private readonly IPlotDirectory _plots;
+    private readonly CustomerAccountService _accounts;
+    private readonly PortalAccessService _access;
+    private readonly IFileStore _store;
+    private readonly ICurrentUser _user;
+    private readonly TimeProvider _time;
+    private readonly ILogger<StaffCustomersController> _log;
+
+    public StaffCustomersController(
+        IPortalDb db,
+        IPlotDirectory plots,
+        CustomerAccountService accounts,
+        PortalAccessService access,
+        IFileStore store,
+        ICurrentUser user,
+        TimeProvider time,
+        ILogger<StaffCustomersController> log
+    )
     {
-        page = Math.Max(1, page);
-        var waiting = await db.SignUps.CountAsync(s => s.Status == SignUpStatus.Waiting, ct);
-        if (accounts)
-        {
-            var found = Search(db.PortalAccounts.AsNoTracking(), q);
-            return View(new CustomerListPage(q, true, waiting, null, new Paged<PortalAccount>(
-                await found.OrderByDescending(a => a.Id).Skip((page - 1) * 20).Take(20).ToListAsync(ct), page, await found.CountAsync(ct))));
-        }
-        var signUps = Search(db.SignUps.AsNoTracking(), q);
-        return View(new CustomerListPage(q, false, waiting, new Paged<SignUp>(
-            await signUps.OrderBy(s => s.Status == SignUpStatus.Waiting ? 0 : 1).ThenByDescending(s => s.Id).Skip((page - 1) * 20).Take(20).ToListAsync(ct),
-            page, await signUps.CountAsync(ct)), null));
+        _db = db;
+        _plots = plots;
+        _accounts = accounts;
+        _access = access;
+        _store = store;
+        _user = user;
+        _time = time;
+        _log = log;
     }
 
-    private static IQueryable<T> Search<T>(IQueryable<T> query, string? q) where T : CustomerDetails
+    [HttpGet("")]
+    public async Task<IActionResult> Index(
+        string? q,
+        bool accounts = false,
+        int page = 1,
+        CancellationToken ct = default
+    )
     {
-        if (string.IsNullOrWhiteSpace(q)) return query;
+        page = Math.Max(1, page);
+        var waiting = await _db.SignUps.CountAsync(s => s.Status == SignUpStatus.Waiting, ct);
+        if (accounts)
+        {
+            var found = Search(_db.PortalAccounts.AsNoTracking(), q);
+            return View(
+                new CustomerListPage(
+                    q,
+                    true,
+                    waiting,
+                    null,
+                    new Paged<PortalAccount>(
+                        await found.OrderByDescending(a => a.Id).Skip((page - 1) * 20).Take(20).ToListAsync(ct),
+                        page,
+                        await found.CountAsync(ct)
+                    )
+                )
+            );
+        }
+
+        var signUps = Search(_db.SignUps.AsNoTracking(), q);
+        return View(
+            new CustomerListPage(
+                q,
+                false,
+                waiting,
+                new Paged<SignUp>(
+                    await signUps
+                        .OrderBy(s => s.Status == SignUpStatus.Waiting ? 0 : 1)
+                        .ThenByDescending(s => s.Id)
+                        .Skip((page - 1) * 20)
+                        .Take(20)
+                        .ToListAsync(ct),
+                    page,
+                    await signUps.CountAsync(ct)
+                ),
+                null
+            )
+        );
+    }
+
+    private static IQueryable<T> Search<T>(IQueryable<T> query, string? q)
+        where T : CustomerDetails
+    {
+        if (string.IsNullOrWhiteSpace(q))
+        {
+            return query;
+        }
+
         var text = q.Trim();
         var digits = PlotIdentity.Cnic(text);
         var isCnic = digits.Length == 13;
-        return query.Where(a => a.PlotNo == text || a.CustomerName.Contains(text) || a.UserName == text || (isCnic && a.Cnic == digits));
+        return query.Where(a =>
+            a.PlotNo == text || a.CustomerName.Contains(text) || a.UserName == text || (isCnic && a.Cnic == digits)
+        );
     }
 
     // ---- Sign-ups ----
@@ -46,110 +119,200 @@ public class StaffCustomersController(
     [HttpGet("sign-ups/{id:int}")]
     public async Task<IActionResult> SignUp(int id, CancellationToken ct)
     {
-        var s = await db.SignUps.AsNoTracking().Include(x => x.Files).FirstOrDefaultAsync(x => x.Id == id, ct);
-        if (s == null) return NotFound();
-        IReadOnlyList<PlotInfo> matches = [], samePlot = [];
+        var signUp = await _db.SignUps.AsNoTracking().Include(x => x.Files).FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (signUp == null)
+        {
+            return NotFound();
+        }
+
+        IReadOnlyList<PlotInfo> matches = [];
+        IReadOnlyList<PlotInfo> samePlot = [];
         string? error = null;
         try
         {
-            samePlot = await plots.SearchAsync(s.PlotNo, s.Block, null, ct);
-            matches = samePlot.Where(p => PlotIdentity.Cnic(p.Cnic) == s.Cnic).ToList();
+            samePlot = await _plots.SearchAsync(signUp.PlotNo, signUp.Block, null, ct);
+            matches = samePlot.Where(p => PlotIdentity.Cnic(p.Cnic) == signUp.Cnic).ToList();
         }
-        catch (PlotDirectoryUnavailableException e)
+        catch (PlotDirectoryUnavailableException ex)
         {
-            log.LogError(e.Cause, "The plot database is not reachable");
-            error = e.Message;
+            _log.LogError(ex.Cause, "The plot database is not reachable");
+            error = ex.Message;
         }
-        var existing = await db.PortalAccounts.AsNoTracking().FirstOrDefaultAsync(a => a.PlotNo == s.PlotNo && a.Block == s.Block && a.Cnic == s.Cnic, ct);
-        return View(new SignUpPage(s, matches, samePlot, existing, error));
+
+        var existing = await _db
+            .PortalAccounts.AsNoTracking()
+            .FirstOrDefaultAsync(
+                a => a.PlotNo == signUp.PlotNo && a.Block == signUp.Block && a.Cnic == signUp.Cnic,
+                ct
+            );
+        return View(new SignUpPage(signUp, matches, samePlot, existing, error));
     }
 
-    [HttpPost("sign-ups/{id:int}/approve"), StaffOnly(StaffRole.ArchitectDepartment, StaffRole.DocumentVerificationOfficer, StaffRole.SystemAdministrator)]
+    [HttpPost("sign-ups/{id:int}/approve")]
+    [StaffOnly(StaffRole.ArchitectDepartment, StaffRole.DocumentVerificationOfficer, StaffRole.SystemAdministrator)]
     public async Task<IActionResult> Approve(int id, CancellationToken ct)
     {
-        await accounts.ApproveAsync(id, ct);
+        await _accounts.ApproveAsync(id, ct);
         TempData["Success"] = "Account opened. The customer can sign in with their user name.";
         return Redirect("/staff/customers");
     }
 
-    [HttpPost("sign-ups/{id:int}/reject"), StaffOnly(StaffRole.ArchitectDepartment, StaffRole.DocumentVerificationOfficer, StaffRole.SystemAdministrator)]
+    [HttpPost("sign-ups/{id:int}/reject")]
+    [StaffOnly(StaffRole.ArchitectDepartment, StaffRole.DocumentVerificationOfficer, StaffRole.SystemAdministrator)]
     public async Task<IActionResult> Reject(int id, string? remarks, CancellationToken ct)
     {
-        await accounts.RejectAsync(id, remarks, ct);
+        await _accounts.RejectAsync(id, remarks, ct);
         TempData["Success"] = "Sign-up rejected. The customer sees your remark when they try to sign in.";
         return Redirect("/staff/customers");
     }
 
     // ---- Accounts ----
 
-    [HttpGet("new"), StaffOnly(StaffRole.ArchitectDepartment, StaffRole.SystemAdministrator)]
-    public async Task<IActionResult> New(string? plotNo, string? block, string? cnic, CancellationToken ct) =>
-        View(await FindAsync(plotNo, block, cnic, new CustomerForm(), null, ct));
+    [HttpGet("new")]
+    [StaffOnly(StaffRole.ArchitectDepartment, StaffRole.SystemAdministrator)]
+    public async Task<IActionResult> New(string? plotNo, string? block, string? cnic, CancellationToken ct)
+    {
+        return View(await FindAsync(plotNo, block, cnic, new CustomerForm(), null, ct));
+    }
 
-    [HttpPost("new"), StaffOnly(StaffRole.ArchitectDepartment, StaffRole.SystemAdministrator)]
+    [HttpPost("new")]
+    [StaffOnly(StaffRole.ArchitectDepartment, StaffRole.SystemAdministrator)]
     public async Task<IActionResult> Create(string plotRef, CustomerForm form, CancellationToken ct)
     {
         try
         {
-            var a = await accounts.CreateAsync(plotRef, form, ct);
-            TempData["Success"] = "Account created. Give the customer the user name and temporary password. They choose their own password at the first sign-in.";
-            return Redirect($"/staff/customers/{a.Id}");
+            var account = await _accounts.CreateAsync(plotRef, form, ct);
+            TempData["Success"] =
+                "Account created. Give the customer the user name and temporary password. They choose their own password at the first sign-in.";
+            return Redirect($"/staff/customers/{account.Id}");
         }
-        catch (DomainRuleException e)
+        catch (DomainRuleException ex)
         {
             ModelState.Clear();
-            ModelState.AddModelError("", e.Message);
+            ModelState.AddModelError("", ex.Message);
             return View("New", await FindAsync(form.PlotNo, form.Block, form.Cnic, form, plotRef, ct));
         }
     }
 
-    private async Task<NewAccountPage> FindAsync(string? plotNo, string? block, string? cnic, CustomerForm form, string? plotRef, CancellationToken ct)
+    private async Task<NewAccountPage> FindAsync(
+        string? plotNo,
+        string? block,
+        string? cnic,
+        CustomerForm form,
+        string? plotRef,
+        CancellationToken ct
+    )
     {
         if (string.IsNullOrWhiteSpace(plotNo) && PlotIdentity.Cnic(cnic).Length == 0)
-            return new(plotNo, block, cnic, null, new Dictionary<string, int>(), form, plotRef, Request.Query.Count > 0 ? "Enter a plot number or a CNIC." : null);
+        {
+            return new NewAccountPage(
+                plotNo,
+                block,
+                cnic,
+                null,
+                new Dictionary<string, int>(),
+                form,
+                plotRef,
+                Request.Query.Count > 0 ? "Enter a plot number or a CNIC." : null
+            );
+        }
+
         try
         {
-            var found = await plots.SearchAsync(plotNo, block, cnic, ct);
+            var found = await _plots.SearchAsync(plotNo, block, cnic, ct);
             var existing = new Dictionary<string, int>();
-            foreach (var p in found)
+            foreach (var plot in found)
             {
-                var (n, b, c) = (PlotIdentity.Code(p.PlotNo), PlotIdentity.Code(p.Block), PlotIdentity.Cnic(p.Cnic));
-                if (await db.PortalAccounts.Where(a => a.PlotNo == n && a.Block == b && a.Cnic == c).Select(a => (int?)a.Id).FirstOrDefaultAsync(ct) is { } id) existing[p.PlotRef] = id;
+                var plotCode = PlotIdentity.Code(plot.PlotNo);
+                var blockCode = PlotIdentity.Code(plot.Block);
+                var cnicDigits = PlotIdentity.Cnic(plot.Cnic);
+                var account = await _db
+                    .PortalAccounts.AsNoTracking()
+                    .FirstOrDefaultAsync(a => a.PlotNo == plotCode && a.Block == blockCode && a.Cnic == cnicDigits, ct);
+                if (account != null)
+                {
+                    existing[plot.PlotRef] = account.Id;
+                }
             }
-            return new(plotNo, block, cnic, found, existing, form, plotRef, null);
+
+            return new NewAccountPage(plotNo, block, cnic, found, existing, form, plotRef, null);
         }
-        catch (PlotDirectoryUnavailableException e)
+        catch (PlotDirectoryUnavailableException ex)
         {
-            log.LogError(e.Cause, "The plot database is not reachable");
-            return new(plotNo, block, cnic, null, new Dictionary<string, int>(), form, plotRef, e.Message);
+            _log.LogError(ex.Cause, "The plot database is not reachable");
+            return new NewAccountPage(
+                plotNo,
+                block,
+                cnic,
+                null,
+                new Dictionary<string, int>(),
+                form,
+                plotRef,
+                ex.Message
+            );
         }
     }
 
     [HttpGet("{id:int}")]
     public async Task<IActionResult> Details(int id, CancellationToken ct)
     {
-        var a = await db.PortalAccounts.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
-        if (a == null) return NotFound();
-        return View(new AccountPage(a, await db.CustomerFiles.AsNoTracking().Where(f => f.PortalAccountId == id).OrderByDescending(f => f.Id).ToListAsync(ct),
-            await db.Requests.AsNoTracking().Where(r => r.PortalAccountId == id).OrderByDescending(r => r.Id).ToListAsync(ct)));
+        var account = await _db.PortalAccounts.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (account == null)
+        {
+            return NotFound();
+        }
+
+        return View(
+            new AccountPage(
+                account,
+                await _db
+                    .CustomerFiles.AsNoTracking()
+                    .Where(f => f.PortalAccountId == id)
+                    .OrderByDescending(f => f.Id)
+                    .ToListAsync(ct),
+                await _db
+                    .Requests.AsNoTracking()
+                    .Where(r => r.PortalAccountId == id)
+                    .OrderByDescending(r => r.Id)
+                    .ToListAsync(ct)
+            )
+        );
     }
 
-    [HttpPost("{id:int}/password"), StaffOnly(StaffRole.ArchitectDepartment, StaffRole.SystemAdministrator)]
-    public Task<IActionResult> Password(int id, string? userName, string? password, CancellationToken ct) =>
-        Done(id, "Temporary password saved. The customer chooses their own at the next sign-in.", accounts.SetTemporaryPasswordAsync(id, userName, password, ct));
+    [HttpPost("{id:int}/password")]
+    [StaffOnly(StaffRole.ArchitectDepartment, StaffRole.SystemAdministrator)]
+    public Task<IActionResult> Password(int id, string? userName, string? password, CancellationToken ct)
+    {
+        return Done(
+            id,
+            "Temporary password saved. The customer chooses their own at the next sign-in.",
+            _accounts.SetTemporaryPasswordAsync(id, userName, password, ct)
+        );
+    }
 
-    [HttpPost("{id:int}/contact"), StaffOnly(StaffRole.ArchitectDepartment)]
-    public Task<IActionResult> Contact(int id, string? contactNo, CancellationToken ct) => Done(id, "Mobile number saved.", access.UpdateContactAsync(id, contactNo, ct));
+    [HttpPost("{id:int}/contact")]
+    [StaffOnly(StaffRole.ArchitectDepartment)]
+    public Task<IActionResult> Contact(int id, string? contactNo, CancellationToken ct)
+    {
+        return Done(id, "Mobile number saved.", _access.UpdateContactAsync(id, contactNo, ct));
+    }
 
-    [HttpPost("{id:int}/block"), StaffOnly(StaffRole.ArchitectDepartment, StaffRole.SystemAdministrator)]
-    public Task<IActionResult> Block(int id, bool blocked, CancellationToken ct) =>
-        Done(id, blocked ? "Portal access blocked." : "Portal access restored.", access.SetBlockedAsync(id, blocked, ct));
+    [HttpPost("{id:int}/block")]
+    [StaffOnly(StaffRole.ArchitectDepartment, StaffRole.SystemAdministrator)]
+    public Task<IActionResult> Block(int id, bool blocked, CancellationToken ct)
+    {
+        return Done(
+            id,
+            blocked ? "Portal access blocked." : "Portal access restored.",
+            _access.SetBlockedAsync(id, blocked, ct)
+        );
+    }
 
     [HttpGet("files/{id:int}")]
     public async Task<IActionResult> Download(int id, bool view = false)
     {
-        var file = await db.CustomerFiles.AsNoTracking().FirstOrDefaultAsync(f => f.Id == id);
-        return file == null ? NotFound() : await this.SendFileAsync(file, view, db, store, user, time);
+        var file = await _db.CustomerFiles.AsNoTracking().FirstOrDefaultAsync(f => f.Id == id);
+        return file == null ? NotFound() : await this.SendFileAsync(file, view, _db, _store, _user, _time);
     }
 
     private async Task<IActionResult> Done(int id, string message, Task work)

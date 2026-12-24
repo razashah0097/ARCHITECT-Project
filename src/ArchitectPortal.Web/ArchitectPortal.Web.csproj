@@ -1,5 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
-
   <ItemGroup>
     <ProjectReference Include="..\ArchitectPortal.Domain\ArchitectPortal.Domain.csproj" />
     <ProjectReference Include="..\ArchitectPortal.Data\ArchitectPortal.Data.csproj" />
@@ -21,5 +20,4 @@
   <ItemGroup>
     <Content Update="appsettings.Development.json" CopyToPublishDirectory="Never" />
   </ItemGroup>
-
 </Project>

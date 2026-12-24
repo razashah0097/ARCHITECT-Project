@@ -1,5 +1,19 @@
 @model bool
 <ul class="nav nav-tabs mt-1" aria-label="Ways to sign in">
-    <li class="nav-item"><a class="nav-link @(Model ? "" : "active")" href="/portal/login" aria-current="@(Model ? null : "page")">Plot and CNIC</a></li>
-    <li class="nav-item"><a class="nav-link @(Model ? "active" : "")" href="/portal/login/password" aria-current="@(Model ? "page" : null)">User name</a></li>
+    <li class="nav-item">
+        <a
+            class="nav-link @(Model ? "" : "active")"
+            href="/portal/login"
+            aria-current="@(Model ? null : "page")">
+            Plot and CNIC
+        </a>
+    </li>
+    <li class="nav-item">
+        <a
+            class="nav-link @(Model ? "active" : "")"
+            href="/portal/login/password"
+            aria-current="@(Model ? "page" : null)">
+            User name
+        </a>
+    </li>
 </ul>

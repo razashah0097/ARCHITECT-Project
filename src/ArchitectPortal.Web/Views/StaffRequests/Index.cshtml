@@ -1,27 +1,89 @@
 @model RequestListPage
-@{ ViewData["Title"] = "Requests"; }
-<div class="page-head"><h1 class="h4">Requests</h1>
-    @if (User.Is(StaffRole.ArchitectDepartment)) { <a class="btn btn-primary" href="/staff/requests/new"><i data-feather="plus"></i> New request</a> }
+@{
+    ViewData["Title"] = "Requests";
+}
+
+<div class="page-head">
+    <h1 class="h4">Requests</h1>
+    @if (User.Is(StaffRole.ArchitectDepartment))
+    {
+        <a class="btn btn-primary" href="/staff/requests/new"><i data-feather="plus"></i> New request</a>
+    }
 </div>
 <div class="card" id="request-list">
     <form class="card-body filter-row">
-        <input name="Q" value="@Model.Filter.Q" class="form-control" placeholder="Request, plot, customer or CNIC" aria-label="Search" />
-        <select name="Status" class="form-select" aria-label="Status"><option value="">Any status</option>
-            @foreach (var s in Enum.GetValues<RequestStatus>()) { <option value="@s" selected="@(s == Model.Filter.Status)">@s.Label()</option> }</select>
-        <select name="Payment" class="form-select" aria-label="Payment"><option value="">Any payment</option>
-            @foreach (var s in Enum.GetValues<PaymentStatus>()) { <option value="@s" selected="@(s == Model.Filter.Payment)">@s.Label()</option> }</select>
-        <label class="form-check mb-0"><input type="checkbox" class="form-check-input" name="ToVerify" value="true" checked="@Model.Filter.ToVerify" /> Documents to verify</label>
+        <input
+            name="Q"
+            value="@Model.Filter.Q"
+            class="form-control"
+            placeholder="Request, plot, customer or CNIC"
+            aria-label="Search" />
+        <select name="Status" class="form-select" aria-label="Status">
+            <option value="">Any status</option>
+            @foreach (var status in Enum.GetValues<RequestStatus>())
+            {
+                <option value="@status" selected="@(status == Model.Filter.Status)">@status.Label()</option>
+            }
+        </select>
+        <select name="Payment" class="form-select" aria-label="Payment">
+            <option value="">Any payment</option>
+            @foreach (var status in Enum.GetValues<PaymentStatus>())
+            {
+                <option value="@status" selected="@(status == Model.Filter.Payment)">@status.Label()</option>
+            }
+        </select>
+        <label class="form-check mb-0">
+            <input
+                type="checkbox"
+                class="form-check-input"
+                name="ToVerify"
+                value="true"
+                checked="@Model.Filter.ToVerify" />
+            Documents to verify
+        </label>
         <button class="btn btn-outline-primary">Filter</button>
     </form>
-    <div class="table-responsive"><table class="table table-hover mb-0">
-        <thead><tr><th>Request</th><th>Customer</th><th>Plot</th><th>Status</th><th>Payment</th><th>Updated</th></tr></thead><tbody>
-        @foreach (var r in Model.List.Items)
-        {
-            <tr><td><a href="/staff/requests/@r.Id"><strong>@r.RequestNo</strong></a>@if (r.Urgency != Urgency.None) { <div>@Show.Badge(r.Urgency)</div> }</td><td>@r.CustomerName</td>
-                <td>@r.PlotNo, block @r.Block<div class="small text-muted">@r.ProjectName</div></td>
-                <td>@Show.Badge(r.Status)</td><td>@Show.Badge(r.PaymentStatus)</td><td class="text-nowrap">@Show.Time(r.UpdatedUtc)</td></tr>
-        }
-        @if (Model.List.Items.Count == 0) { <tr><td colspan="6" class="text-muted py-2">No requests match.</td></tr> }
-        </tbody></table></div>
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead>
+                <tr>
+                    <th>Request</th>
+                    <th>Customer</th>
+                    <th>Plot</th>
+                    <th>Status</th>
+                    <th>Payment</th>
+                    <th>Updated</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var request in Model.List.Items)
+                {
+                    <tr>
+                        <td>
+                            <a href="/staff/requests/@request.Id"><strong>@request.RequestNo</strong></a>
+                            @if (request.Urgency != Urgency.None)
+                            {
+                                <div>@Show.Badge(request.Urgency)</div>
+                            }
+                        </td>
+                        <td>@request.CustomerName</td>
+                        <td>
+                            @request.PlotNo, block @request.Block
+                            <div class="small text-muted">@request.ProjectName</div>
+                        </td>
+                        <td>@Show.Badge(request.Status)</td>
+                        <td>@Show.Badge(request.PaymentStatus)</td>
+                        <td class="text-nowrap">@Show.Time(request.UpdatedUtc)</td>
+                    </tr>
+                }
+                @if (Model.List.Items.Count == 0)
+                {
+                    <tr>
+                        <td colspan="6" class="text-muted py-2">No requests match.</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
     <partial name="_Pager" model="new PagerModel(Model.List.Page, Model.List.Pages, Model.List.Total)" />
 </div>
