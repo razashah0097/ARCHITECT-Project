@@ -109,7 +109,7 @@ public class RequestService
         }
 
         var plotNo = PlotIdentity.Code(plot.PlotNo);
-        var block = PlotIdentity.Code(plot.Block);
+        var block = PlotIdentity.Block(plot.Block);
         var account = await _db.PortalAccounts.FirstOrDefaultAsync(
             a => a.PlotNo == plotNo && a.Block == block && a.Cnic == cnic,
             ct

@@ -75,6 +75,20 @@ public class PlotIdentityTests
         Assert.Equal(PlotIdentity.Cnic("3520212345671"), PlotIdentity.Cnic(" 35202-1234567-1 "));
     }
 
+    [
+        Theory,
+        InlineData("A", "A"),
+        InlineData(" block a ", "A"),
+        InlineData("BLOCK-A", "A"),
+        InlineData("Block - A", "A"),
+        InlineData("BUILD-A", "BUILD-A"),
+        InlineData("Blockade", "BLOCKADE")
+    ]
+    public void Block_is_found_with_or_without_the_word_block(string typed, string expected)
+    {
+        Assert.Equal(expected, PlotIdentity.Block(typed));
+    }
+
     [Fact]
     public void Labels_are_readable()
     {

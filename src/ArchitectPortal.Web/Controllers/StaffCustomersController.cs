@@ -224,7 +224,7 @@ public class StaffCustomersController : Controller
             foreach (var plot in found)
             {
                 var plotCode = PlotIdentity.Code(plot.PlotNo);
-                var blockCode = PlotIdentity.Code(plot.Block);
+                var blockCode = PlotIdentity.Block(plot.Block);
                 var cnicDigits = PlotIdentity.Cnic(plot.Cnic);
                 var account = await _db
                     .PortalAccounts.AsNoTracking()

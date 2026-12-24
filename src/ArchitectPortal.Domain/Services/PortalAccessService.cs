@@ -244,7 +244,7 @@ public class PortalAccessService
     private Task<PortalAccount?> FindAsync(string plotNo, string block, string cnic, CancellationToken ct)
     {
         var plotCode = PlotIdentity.Code(plotNo);
-        var blockCode = PlotIdentity.Code(block);
+        var blockCode = PlotIdentity.Block(block);
         var cnicDigits = PlotIdentity.Cnic(cnic);
         return _db.PortalAccounts.FirstOrDefaultAsync(
             a => a.PlotNo == plotCode && a.Block == blockCode && a.Cnic == cnicDigits,

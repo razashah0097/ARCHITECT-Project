@@ -41,6 +41,12 @@ The portal reads one view, `VW_ARCH_PLOT_INFO`, and never writes to `MEM_PLOT`.
 1. Put your real column names into `db/plot-view.oracle.sql` and run it. For SQL Server, follow the view in `db/sample-plot-source.sqlserver.sql`.
 2. Set `PlotSource:Provider` to `Oracle` or `SqlServer`, and `PlotSource:ConnectionString`. Use a login that can only read the view.
 
+The script here is a template. The version with the real table and column names is in the project's `ArchitectPortal.zip`, and stays out while this repository is public.
+
+Each script in `db/` says on its first line whether it is for Oracle or SQL Server. The plot view is the only one for Oracle.
+
+The view must show a block without the word "Block", so `BLOCK-A` becomes `A`. Customers can type `A`, `Block A` or `BLOCK-A`.
+
 Plot sizes in the view and in the fee plans must be written the same way, for example `5 Marla`.
 
 ## Theme

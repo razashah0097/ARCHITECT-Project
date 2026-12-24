@@ -12,6 +12,22 @@ public static class PlotIdentity
 
     public static string Code(string? value) => (value ?? "").Trim().ToUpperInvariant();
 
+    /// <summary>The block without the word "Block", so that "Block A", "BLOCK-A" and "a" all mean block A.</summary>
+    public static string Block(string? value)
+    {
+        const string word = "BLOCK";
+        var block = Code(value);
+        var startsWithWord =
+            block.StartsWith(word + " ", StringComparison.Ordinal)
+            || block.StartsWith(word + "-", StringComparison.Ordinal);
+        if (!startsWithWord)
+        {
+            return block;
+        }
+
+        return block.Substring(word.Length).TrimStart(' ', '-');
+    }
+
     public static string FormatCnic(string? value)
     {
         var digits = Cnic(value);

@@ -53,7 +53,7 @@ public class PlotDirectory : IPlotDirectory
     )
     {
         var plotCode = PlotIdentity.Code(plotNo);
-        var blockCode = PlotIdentity.Code(block);
+        var blockCode = PlotIdentity.Block(block);
         var cnicDigits = PlotIdentity.Cnic(cnic);
         var where = new List<string>();
         var values = new Dictionary<string, string>();
