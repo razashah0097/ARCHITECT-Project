@@ -15,54 +15,96 @@
         ("/staff/audit", "clock", "Audit trail", User.Is(StaffRole.SystemAdministrator, StaffRole.DepartmentHead))
     };
 }
+
 <!DOCTYPE html>
 <html lang="en" data-textdirection="ltr">
-<head><partial name="_Head" /></head>
-<body data-framework="laravel" data-asset-path="/theme/vuexy/app-assets/" class="vertical-layout vertical-menu-modern navbar-floating footer-static" data-open="click" data-menu="vertical-menu-modern" data-col=""
-      data-hub="/staff/hub" data-count="/staff/notifications/count">
-<a class="visually-hidden-focusable" href="#content">Skip to content</a>
-<nav class="header-navbar navbar navbar-expand-lg align-items-center floating-nav navbar-light navbar-shadow container-xxl">
-    <div class="navbar-container d-flex content">
-        <ul class="nav navbar-nav d-xl-none"><li class="nav-item"><a class="nav-link menu-toggle" href="#" role="button" aria-label="Open menu"><i class="ficon" data-feather="menu"></i></a></li></ul>
-        <form action="/staff/requests" class="navbar-search" role="search">
-            <input name="Q" class="form-control" placeholder="Find request, plot, customer or CNIC" aria-label="Find a request" />
-        </form>
-        <partial name="_UserMenu" model='("/staff", (string?)"/staff/password")' />
+<head>
+    <partial name="_Head" />
+</head>
+<body
+    data-framework="laravel"
+    data-asset-path="/theme/vuexy/app-assets/"
+    class="vertical-layout vertical-menu-modern navbar-floating footer-static"
+    data-open="click"
+    data-menu="vertical-menu-modern"
+    data-col=""
+    data-hub="/staff/hub"
+    data-count="/staff/notifications/count">
+    <a class="visually-hidden-focusable" href="#content">Skip to content</a>
+    <nav class="header-navbar navbar navbar-expand-lg align-items-center floating-nav navbar-light navbar-shadow container-xxl">
+        <div class="navbar-container d-flex content">
+            <ul class="nav navbar-nav d-xl-none">
+                <li class="nav-item">
+                    <a class="nav-link menu-toggle" href="#" role="button" aria-label="Open menu">
+                        <i class="ficon" data-feather="menu"></i>
+                    </a>
+                </li>
+            </ul>
+            <form action="/staff/requests" class="navbar-search" role="search">
+                <input
+                    name="Q"
+                    class="form-control"
+                    placeholder="Find request, plot, customer or CNIC"
+                    aria-label="Find a request" />
+            </form>
+            <partial name="_UserMenu" model='("/staff", (string?)"/staff/password")' />
+        </div>
+    </nav>
+    <div class="main-menu menu-fixed menu-light menu-accordion menu-shadow" data-scroll-to-active="true">
+        <div class="navbar-header">
+            <ul class="nav navbar-nav flex-row">
+                <li class="nav-item me-auto">
+                    <a class="navbar-brand" href="/staff">
+                        <span class="brand-logo"><i data-feather="compass"></i></span>
+                        <h2 class="brand-text">Architect Portal</h2>
+                    </a>
+                </li>
+                <li class="nav-item nav-toggle">
+                    <a
+                        class="nav-link modern-nav-toggle pe-0"
+                        data-bs-toggle="collapse"
+                        role="button"
+                        aria-label="Collapse menu">
+                        <i class="d-block d-xl-none text-primary toggle-icon font-medium-4" data-feather="x"></i>
+                        <i
+                            class="d-none d-xl-block collapse-toggle-icon font-medium-4 text-primary"
+                            data-feather="disc"
+                            data-ticon="disc">
+                        </i>
+                    </a>
+                </li>
+            </ul>
+        </div>
+        <div class="shadow-bottom"></div>
+        <div class="main-menu-content">
+            <ul class="navigation navigation-main" id="main-menu-navigation" data-menu="menu-navigation">
+                @foreach (var item in items.Where(item => item.Show))
+                {
+                    var active = path == item.Url || item.Url != "/staff" && path.StartsWith(item.Url + "/");
+                    <li class="nav-item @(active ? "active" : "")">
+                        <a
+                            class="d-flex align-items-center"
+                            href="@item.Url"
+                            aria-current="@(active ? "page" : null)">
+                            <i data-feather="@item.Icon"></i><span class="menu-title text-truncate">@item.Text</span>
+                        </a>
+                    </li>
+                }
+            </ul>
+        </div>
     </div>
-</nav>
-<div class="main-menu menu-fixed menu-light menu-accordion menu-shadow" data-scroll-to-active="true">
-    <div class="navbar-header">
-        <ul class="nav navbar-nav flex-row">
-            <li class="nav-item me-auto"><a class="navbar-brand" href="/staff"><span class="brand-logo"><i data-feather="compass"></i></span><h2 class="brand-text">Architect Portal</h2></a></li>
-            <li class="nav-item nav-toggle"><a class="nav-link modern-nav-toggle pe-0" data-bs-toggle="collapse" role="button" aria-label="Collapse menu">
-                <i class="d-block d-xl-none text-primary toggle-icon font-medium-4" data-feather="x"></i>
-                <i class="d-none d-xl-block collapse-toggle-icon font-medium-4 text-primary" data-feather="disc" data-ticon="disc"></i></a></li>
-        </ul>
+    <div class="app-content content">
+        <div class="content-overlay"></div>
+        <div class="header-navbar-shadow"></div>
+        <div class="content-wrapper container-xxl p-0">
+            <main id="content" class="content-body">
+                <partial name="_Alerts" />
+                @RenderBody()
+            </main>
+        </div>
     </div>
-    <div class="shadow-bottom"></div>
-    <div class="main-menu-content">
-        <ul class="navigation navigation-main" id="main-menu-navigation" data-menu="menu-navigation">
-            @foreach (var i in items.Where(i => i.Show))
-            {
-                var active = path == i.Url || i.Url != "/staff" && path.StartsWith(i.Url + "/");
-                <li class="nav-item @(active ? "active" : "")"><a class="d-flex align-items-center" href="@i.Url" aria-current="@(active ? "page" : null)">
-                    <i data-feather="@i.Icon"></i><span class="menu-title text-truncate">@i.Text</span></a></li>
-            }
-        </ul>
-    </div>
-</div>
-<div class="app-content content">
-    <div class="content-overlay"></div>
-    <div class="header-navbar-shadow"></div>
-    <div class="content-wrapper container-xxl p-0">
-        <main id="content" class="content-body">
-            <partial name="_Alerts" />
-            @RenderBody()
-        </main>
-    </div>
-</div>
-<div class="sidenav-overlay"></div>
-<div class="drag-target"></div>
-<partial name="_Scripts" />
+    <div class="sidenav-overlay"></div>
+    <div class="drag-target"></div>
+    <partial name="_Scripts" />
 </body>
 </html>

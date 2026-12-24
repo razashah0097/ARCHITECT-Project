@@ -37,13 +37,19 @@ builder.Services.Configure<FormOptions>(o => o.MultipartBodyLengthLimit = maxUpl
 builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    o.AddPolicy("sign-in", http => RateLimitPartition.GetFixedWindowLimiter(
-        http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-        _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(5) }));
+    o.AddPolicy("sign-in", http =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(5) }
+        )
+    );
     // A sign-up stores files for a visitor nobody knows yet.
-    o.AddPolicy("sign-up", http => RateLimitPartition.GetFixedWindowLimiter(
-        http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-        _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromHours(1) }));
+    o.AddPolicy("sign-up", http =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromHours(1) }
+        )
+    );
 });
 
 var app = builder.Build();
@@ -51,8 +57,16 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
     var setup = scope.ServiceProvider.GetRequiredService<DatabaseSetup>();
-    if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup")) await setup.MigrateAsync();
-    if (development && app.Configuration.GetValue<bool>("Seed:DemoData")) await setup.SeedDemoAsync();
+    if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
+    {
+        await setup.MigrateAsync();
+    }
+
+    if (development && app.Configuration.GetValue<bool>("Seed:DemoData"))
+    {
+        await setup.SeedDemoAsync();
+    }
+
     await setup.SeedAsync(app.Configuration);
 }
 
@@ -63,21 +77,29 @@ if (!development)
 }
 app.UseStatusCodePagesWithReExecute("/error/{0}");
 app.UseHttpsRedirection();
-app.Use((http, next) =>
-{
-    var h = http.Response.Headers;
-    h.XContentTypeOptions = "nosniff";
-    h.XFrameOptions = "DENY";
-    h["Referrer-Policy"] = "same-origin";
-    h.ContentSecurityPolicy = "default-src 'self'; img-src 'self' data:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; form-action 'self'; base-uri 'self'";
-    return next();
-});
+app.Use(
+    (http, next) =>
+    {
+        var h = http.Response.Headers;
+        h.XContentTypeOptions = "nosniff";
+        h.XFrameOptions = "DENY";
+        h["Referrer-Policy"] = "same-origin";
+        h.ContentSecurityPolicy =
+            "default-src 'self'; img-src 'self' data:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; form-action 'self'; base-uri 'self'";
+        return next();
+    }
+);
 
 var culture = new CultureInfo("en-GB");
-app.UseRequestLocalization(new RequestLocalizationOptions
-{
-    DefaultRequestCulture = new(culture), SupportedCultures = [culture], SupportedUICultures = [culture], RequestCultureProviders = []
-});
+app.UseRequestLocalization(
+    new RequestLocalizationOptions
+    {
+        DefaultRequestCulture = new(culture),
+        SupportedCultures = [culture],
+        SupportedUICultures = [culture],
+        RequestCultureProviders = [],
+    }
+);
 app.UseStaticFiles();
 app.UseRouting();
 app.UseRateLimiter();

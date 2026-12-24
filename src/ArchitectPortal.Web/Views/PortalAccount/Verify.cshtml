@@ -1,9 +1,33 @@
 @model CustomerLoginModel
-@{ Layout = "_AuthLayout"; ViewData["Title"] = "Enter your code"; }
+@{
+    Layout = "_AuthLayout";
+    ViewData["Title"] = "Enter your code";
+}
+
 <h1 class="h4">Enter your code</h1>
-<p class="text-muted">If plot @Model.PlotNo, block @Model.Block and your CNIC match an open portal account, a 6-digit code is on its way to the number on record. You can also use a code given to you at the department.</p>
-@if (TempData["DevCode"] is string dev) { <div class="alert alert-info">Development only. Code: <strong id="dev-code">@dev</strong></div> }
-<form method="post" action="/portal/verify">@Html.AntiForgeryToken()
-    <label class="form-label" for="code">Code</label><input id="code" name="code" class="form-control form-control-lg mb-2" inputmode="numeric" autocomplete="one-time-code" maxlength="8" required autofocus />
-    <button class="btn btn-primary w-100">Sign in</button></form>
-@section Below { <a href="/portal/login">Change details or get a new code</a> }
+<p class="text-muted">
+    If plot @Model.PlotNo, block @Model.Block and your CNIC match an open portal account, a 6-digit code is on
+    its way to the number on record. You can also use a code given to you at the department.
+</p>
+@if (TempData["DevCode"] is string dev)
+{
+    <div class="alert alert-info">Development only. Code: <strong id="dev-code">@dev</strong></div>
+}
+<form method="post" action="/portal/verify">
+    @Html.AntiForgeryToken()
+    <label class="form-label" for="code">Code</label>
+    <input
+        id="code"
+        name="code"
+        class="form-control form-control-lg mb-2"
+        inputmode="numeric"
+        autocomplete="one-time-code"
+        maxlength="8"
+        required
+        autofocus />
+    <button class="btn btn-primary w-100">Sign in</button>
+</form>
+@section Below
+{
+    <a href="/portal/login">Change details or get a new code</a>
+}

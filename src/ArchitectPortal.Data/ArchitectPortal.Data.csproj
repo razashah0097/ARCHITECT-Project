@@ -1,5 +1,4 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
-
   <ItemGroup>
     <ProjectReference Include="..\ArchitectPortal.Domain\ArchitectPortal.Domain.csproj" />
   </ItemGroup>
@@ -23,5 +22,4 @@
   <ItemGroup>
     <EmbeddedResource Include="../../db/sample-plot-source.sqlserver.sql" LogicalName="sample-plot-source.sql" />
   </ItemGroup>
-
 </Project>

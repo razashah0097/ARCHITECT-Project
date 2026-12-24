@@ -1,13 +1,22 @@
 @model ArchRequest
 <div class="card" id="timeline" data-live>
     <h2 class="card-header h5">Progress</h2>
-    <div class="card-body"><ul class="timeline mb-0">
-        @foreach (var h in Model.History)
-        {
-            <li class="timeline-item"><span class="timeline-point timeline-point-indicator"></span>
-                <div class="timeline-event"><strong>@h.Status.Label()</strong>
-                    @if (h.Note != null) { <div class="small">@h.Note</div> }
-                    <div class="small text-muted">@Show.Time(h.ChangedUtc)</div></div></li>
-        }
-    </ul></div>
+    <div class="card-body">
+        <ul class="timeline mb-0">
+            @foreach (var entry in Model.History)
+            {
+                <li class="timeline-item">
+                    <span class="timeline-point timeline-point-indicator"></span>
+                    <div class="timeline-event">
+                        <strong>@entry.Status.Label()</strong>
+                        @if (entry.Note != null)
+                        {
+                            <div class="small">@entry.Note</div>
+                        }
+                        <div class="small text-muted">@Show.Time(entry.ChangedUtc)</div>
+                    </div>
+                </li>
+            }
+        </ul>
+    </div>
 </div>

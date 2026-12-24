@@ -1,7 +1,35 @@
 @model CustomerDetails
 <dl class="info-grid">
-    <div><dt>S/o, W/o, F/o</dt><dd>@(Model.GuardianName ?? "–")</dd></div><div><dt>Phone</dt><dd>@(Model.PhoneNo ?? "–")</dd></div>
-    <div><dt>Email</dt><dd>@(Model.Email ?? "–")</dd></div><div><dt>Gender</dt><dd>@(Model.Gender?.Label() ?? "–")</dd></div>
-    <div><dt>Country</dt><dd>@(Model.Country ?? "–")</dd></div><div><dt>City</dt><dd>@(Model.City ?? "–")</dd></div>
-    <div><dt>Temporary address</dt><dd class="chat-text">@(Model.TemporaryAddress ?? "–")</dd></div><div><dt>Permanent address</dt><dd class="chat-text">@(Model.PermanentAddress ?? "–")</dd></div>
+    <div>
+        <dt>S/o, W/o, F/o</dt>
+        <dd>@(Model.GuardianName ?? "–")</dd>
+    </div>
+    <div>
+        <dt>Phone</dt>
+        <dd>@(Model.PhoneNo ?? "–")</dd>
+    </div>
+    <div>
+        <dt>Email</dt>
+        <dd>@(Model.Email ?? "–")</dd>
+    </div>
+    <div>
+        <dt>Gender</dt>
+        <dd>@(Model.Gender?.Label() ?? "–")</dd>
+    </div>
+    <div>
+        <dt>Country</dt>
+        <dd>@(Model.Country ?? "–")</dd>
+    </div>
+    <div>
+        <dt>City</dt>
+        <dd>@(Model.City ?? "–")</dd>
+    </div>
+    <div>
+        <dt>Temporary address</dt>
+        <dd class="chat-text">@(Model.TemporaryAddress ?? "–")</dd>
+    </div>
+    <div>
+        <dt>Permanent address</dt>
+        <dd class="chat-text">@(Model.PermanentAddress ?? "–")</dd>
+    </div>
 </dl>

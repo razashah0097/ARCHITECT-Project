@@ -8,15 +8,37 @@
         RequestStatus.DrawingInProgress or RequestStatus.DrawingUploaded => 3,
         _ => steps.Length
     };
+
+    string StepClass(int index)
+    {
+        if (index < current)
+        {
+            return "done";
+        }
+
+        return index == current ? "now" : "";
+    }
 }
+
 <div id="steps" data-live>
     @if (Model.Status != RequestStatus.Cancelled)
     {
         <ol class="steps card">
-            @for (var i = 0; i < steps.Length; i++)
+            @for (var index = 0; index < steps.Length; index++)
             {
-                <li class="@(i < current ? "done" : i == current ? "now" : "")" aria-current="@(i == current ? "step" : null)">
-                    <span class="step-dot">@if (i < current) { <i data-feather="check"></i> } else { @(i + 1) }</span><span>@steps[i]</span></li>
+                <li class="@StepClass(index)" aria-current="@(index == current ? "step" : null)">
+                    <span class="step-dot">
+                        @if (index < current)
+                        {
+                            <i data-feather="check"></i>
+                        }
+                        else
+                        {
+                            @(index + 1)
+                        }
+                    </span>
+                    <span>@steps[index]</span>
+                </li>
             }
         </ol>
     }

@@ -1,5 +1,6 @@
+-- RUN THIS ON SQL SERVER. It does not work on Oracle.
 -- DEVELOPMENT ONLY. Invented plots and people, so that the portal runs without the organisation's database.
--- The columns of the real MEM_PLOT are not known yet. Only the VIEW's column names matter to the portal.
+-- This table is simpler than the real MEM_PLOT. Only the VIEW's column names matter to the portal.
 IF OBJECT_ID('dbo.MEM_PLOT') IS NULL
 CREATE TABLE dbo.MEM_PLOT (
     PLOT_ID int NOT NULL PRIMARY KEY, PROJECT_ID nvarchar(50) NOT NULL, PROJECT_NAME nvarchar(200) NOT NULL,

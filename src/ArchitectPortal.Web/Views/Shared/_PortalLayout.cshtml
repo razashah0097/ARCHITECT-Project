@@ -1,19 +1,33 @@
 <!DOCTYPE html>
 <html lang="en" data-textdirection="ltr">
-<head><partial name="_Head" /></head>
-@{ var signedIn = User.Identity is { IsAuthenticated: true, AuthenticationType: Auth.Customer }; }
-<body data-framework="laravel" data-asset-path="/theme/vuexy/app-assets/" class="vertical-layout vertical-menu-modern blank-page navbar-static footer-static" data-menu="vertical-menu-modern" data-col="blank-page"
-      data-hub="@(signedIn ? "/portal/hub" : null)" data-count="@(signedIn ? "/portal/notifications/count" : null)">
-<nav class="header-navbar navbar navbar-expand-lg navbar-light navbar-shadow portal-bar">
-    <div class="navbar-container d-flex content container-xxl">
-        <a href="/portal" class="portal-brand"><i data-feather="compass"></i><span>@Show.Options.DepartmentName</span></a>
-        @if (signedIn) { <partial name="_UserMenu" model='("/portal", (string?)"/portal/password")' /> }
-    </div>
-</nav>
-<main id="content" class="container-xxl portal-content">
-    <partial name="_Alerts" />
-    @RenderBody()
-</main>
-<partial name="_Scripts" />
+<head>
+    <partial name="_Head" />
+</head>
+@{
+    var signedIn = User.Identity != null && User.Identity.IsAuthenticated && User.Identity.AuthenticationType == Auth.Customer;
+}
+
+<body
+    data-framework="laravel"
+    data-asset-path="/theme/vuexy/app-assets/"
+    class="vertical-layout vertical-menu-modern blank-page navbar-static footer-static"
+    data-menu="vertical-menu-modern"
+    data-col="blank-page"
+    data-hub="@(signedIn ? "/portal/hub" : null)"
+    data-count="@(signedIn ? "/portal/notifications/count" : null)">
+    <nav class="header-navbar navbar navbar-expand-lg navbar-light navbar-shadow portal-bar">
+        <div class="navbar-container d-flex content container-xxl">
+            <a href="/portal" class="portal-brand"><i data-feather="compass"></i><span>@Show.Options.DepartmentName</span></a>
+            @if (signedIn)
+            {
+                <partial name="_UserMenu" model='("/portal", (string?)"/portal/password")' />
+            }
+        </div>
+    </nav>
+    <main id="content" class="container-xxl portal-content">
+        <partial name="_Alerts" />
+        @RenderBody()
+    </main>
+    <partial name="_Scripts" />
 </body>
 </html>

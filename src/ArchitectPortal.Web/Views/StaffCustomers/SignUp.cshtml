@@ -1,32 +1,147 @@
 @model SignUpPage
 @{
-    var s = Model.SignUp; ViewData["Title"] = "Sign-up: " + s.CustomerName; var match = Model.Matches.FirstOrDefault();
-    var mayDecide = s.Status == SignUpStatus.Waiting && User.Is(StaffRole.ArchitectDepartment, StaffRole.DocumentVerificationOfficer, StaffRole.SystemAdministrator);
+    var signUp = Model.SignUp;
+    ViewData["Title"] = "Sign-up: " + signUp.CustomerName;
+    var match = Model.Matches.FirstOrDefault();
+    var mayDecide = signUp.Status == SignUpStatus.Waiting && User.Is(StaffRole.ArchitectDepartment, StaffRole.DocumentVerificationOfficer, StaffRole.SystemAdministrator);
     bool Same(string? a, string? b) => string.Equals((a ?? "").Trim(), (b ?? "").Trim(), StringComparison.OrdinalIgnoreCase);
 }
-<div class="page-head"><div><h1 class="h4 mb-25">@s.CustomerName</h1><div class="text-muted">Sign-up sent @Show.Time(s.SubmittedUtc)</div></div>@Show.Badge(s.Status)</div>
-@if (Model.PlotError != null) { <div class="alert alert-warning">@Model.PlotError</div> }
-else if (match == null) { <div class="alert alert-danger">@(Model.SamePlot.Count == 0 ? "This plot and block are not in the plot records." : "The plot exists, but its record has a different CNIC.") The account cannot be opened.</div> }
-@if (s.Status != SignUpStatus.Waiting) { <div class="alert alert-info">@s.Status.Label() by @s.ReviewedBy, @Show.Time(s.ReviewedUtc). @s.Remarks @if (s.PortalAccountId != null) { <a href="/staff/customers/@s.PortalAccountId">Open the account</a> }</div> }
-else if (Model.Existing != null) { <div class="alert alert-warning">This plot already has <a href="/staff/customers/@Model.Existing.Id">an account</a>@(Model.Existing.UserName != null ? $" with the user name {Model.Existing.UserName}" : ""). Approving replaces its user name, password, mobile number and contact details with the ones below.</div> }
-<div class="row"><div class="col-xl-8">
-    <div class="card"><h2 class="card-header h5">Compare with the plot record</h2><div class="table-responsive"><table class="table mb-0"><thead><tr><th></th><th>Sign-up form</th><th>Plot record</th></tr></thead><tbody>
-        <tr><th>Name</th><td class="@(match != null && !Same(s.CustomerName, match.CustomerName) ? "differs" : "")">@s.CustomerName</td><td>@(match?.CustomerName ?? "–")</td></tr>
-        <tr><th>CNIC</th><td class="@(match == null ? "differs" : "")">@PlotIdentity.FormatCnic(s.Cnic)</td><td>@(match != null ? PlotIdentity.FormatCnic(match.Cnic) : "–")</td></tr>
-        <tr><th>Plot</th><td>@s.PlotNo, block @s.Block</td><td>@(match != null ? $"{match.PlotNo}, block {match.Block}, {match.ProjectName}" : "–")</td></tr>
-        <tr><th>Mobile</th><td class="@(match != null && PlotIdentity.Phone(match.ContactNo) != s.ContactNo ? "differs" : "")">@s.ContactNo</td><td>@(match?.ContactNo ?? "–")</td></tr>
-        <tr><th>Registration no.</th><td>@s.RegistrationNo</td><td class="text-muted">Not in the plot view. Check by hand.</td></tr>
-        <tr><th>User name</th><td>@s.UserName</td><td></td></tr>
-    </tbody></table></div></div>
-    <div class="card"><h2 class="card-header h5">Other details</h2><div class="card-body"><partial name="_CustomerFacts" model="s" /></div></div>
-</div><div class="col-xl-4">
-    <div class="card"><h2 class="card-header h5">Files</h2><partial name="_CustomerFiles" model="s.Files" /></div>
-    @if (mayDecide)
-    {
-        <div class="card"><h2 class="card-header h5">Decision</h2><div class="card-body">
-            <p>Check the CNIC copy and NOC first. Sign-in codes will go to the mobile number on the form.</p>
-            @if (match != null) { <form method="post" action="/staff/customers/sign-ups/@s.Id/approve" class="mb-1">@Html.AntiForgeryToken()<button class="btn btn-success w-100">Approve and open account</button></form> }
-            <details class="reject"><summary class="btn btn-outline-danger w-100">Reject</summary><form method="post" action="/staff/customers/sign-ups/@s.Id/reject">@Html.AntiForgeryToken()
-                <input name="remarks" class="form-control" maxlength="1000" placeholder="What must the customer correct?" aria-label="Remark" required /><button class="btn btn-danger">Reject</button></form></details></div></div>
-    }
-</div></div>
+
+<div class="page-head">
+    <div>
+        <h1 class="h4 mb-25">@signUp.CustomerName</h1>
+        <div class="text-muted">Sign-up sent @Show.Time(signUp.SubmittedUtc)</div>
+    </div>
+    @Show.Badge(signUp.Status)
+</div>
+@if (Model.PlotError != null)
+{
+    <div class="alert alert-warning">@Model.PlotError</div>
+}
+else if (match == null)
+{
+    <div class="alert alert-danger">
+        @(Model.SamePlot.Count == 0 ? "This plot and block are not in the plot records." : "The plot exists, but its record has a different CNIC.")
+        The account cannot be opened.
+    </div>
+}
+@if (signUp.Status != SignUpStatus.Waiting)
+{
+    <div class="alert alert-info">
+        @signUp.Status.Label() by @signUp.ReviewedBy, @Show.Time(signUp.ReviewedUtc). @signUp.Remarks
+        @if (signUp.PortalAccountId != null)
+        {
+            <a href="/staff/customers/@signUp.PortalAccountId">Open the account</a>
+        }
+    </div>
+}
+else if (Model.Existing != null)
+{
+    <div class="alert alert-warning">
+        This plot already has <a href="/staff/customers/@Model.Existing.Id">an account</a>@(Model.Existing.UserName != null ? $" with the user name {Model.Existing.UserName}" : "").
+        Approving replaces its user name, password, mobile number and contact details with the ones below.
+    </div>
+}
+<div class="row">
+    <div class="col-xl-8">
+        <div class="card">
+            <h2 class="card-header h5">Compare with the plot record</h2>
+            <div class="table-responsive">
+                <table class="table mb-0">
+                    <thead>
+                        <tr>
+                            <th></th>
+                            <th>Sign-up form</th>
+                            <th>Plot record</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <th>Name</th>
+                            <td class="@(match != null && !Same(signUp.CustomerName, match.CustomerName) ? "differs" : "")">
+                                @signUp.CustomerName
+                            </td>
+                            <td>@(match?.CustomerName ?? "–")</td>
+                        </tr>
+                        <tr>
+                            <th>CNIC</th>
+                            <td class="@(match == null ? "differs" : "")">
+                                @PlotIdentity.FormatCnic(signUp.Cnic)
+                            </td>
+                            <td>@(match != null ? PlotIdentity.FormatCnic(match.Cnic) : "–")</td>
+                        </tr>
+                        <tr>
+                            <th>Plot</th>
+                            <td>@signUp.PlotNo, block @signUp.Block</td>
+                            <td>
+                                @(match != null ? $"{match.PlotNo}, block {match.Block}, {match.ProjectName}" : "–")
+                            </td>
+                        </tr>
+                        <tr>
+                            <th>Mobile</th>
+                            <td class="@(match != null && PlotIdentity.Phone(match.ContactNo) != signUp.ContactNo ? "differs" : "")">
+                                @signUp.ContactNo
+                            </td>
+                            <td>@(match?.ContactNo ?? "–")</td>
+                        </tr>
+                        <tr>
+                            <th>Registration no.</th>
+                            <td>@signUp.RegistrationNo</td>
+                            <td class="text-muted">Not in the plot view. Check by hand.</td>
+                        </tr>
+                        <tr>
+                            <th>User name</th>
+                            <td>@signUp.UserName</td>
+                            <td></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div class="card">
+            <h2 class="card-header h5">Other details</h2>
+            <div class="card-body">
+                <partial name="_CustomerFacts" model="signUp" />
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-4">
+        <div class="card">
+            <h2 class="card-header h5">Files</h2>
+            <partial name="_CustomerFiles" model="signUp.Files" />
+        </div>
+        @if (mayDecide)
+        {
+            <div class="card">
+                <h2 class="card-header h5">Decision</h2>
+                <div class="card-body">
+                    <p>
+                        Check the CNIC copy and NOC first. Sign-in codes will go to the mobile number on the
+                        form.
+                    </p>
+                    @if (match != null)
+                    {
+                        <form method="post" action="/staff/customers/sign-ups/@signUp.Id/approve" class="mb-1">
+                            @Html.AntiForgeryToken()
+                            <button class="btn btn-success w-100">Approve and open account</button>
+                        </form>
+                    }
+                    <details class="reject">
+                        <summary class="btn btn-outline-danger w-100">Reject</summary>
+                        <form method="post" action="/staff/customers/sign-ups/@signUp.Id/reject">
+                            @Html.AntiForgeryToken()
+                            <input
+                                name="remarks"
+                                class="form-control"
+                                maxlength="1000"
+                                placeholder="What must the customer correct?"
+                                aria-label="Remark"
+                                required />
+                            <button class="btn btn-danger">Reject</button>
+                        </form>
+                    </details>
+                </div>
+            </div>
+        }
+    </div>
+</div>

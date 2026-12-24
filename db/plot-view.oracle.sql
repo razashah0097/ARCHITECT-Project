@@ -1,4 +1,6 @@
+-- RUN THIS ON ORACLE. It does not work on SQL Server.
 -- TEMPLATE for the organisation's Oracle database.
+-- The version with the real table and column names is not kept here while this repository is public.
 -- Keep the names after AS exactly as they are: the portal reads them. Change the names before AS to the real
 -- MEM_PLOT columns, and add joins if the customer or project details are in other tables.
 CREATE OR REPLACE VIEW VW_ARCH_PLOT_INFO AS

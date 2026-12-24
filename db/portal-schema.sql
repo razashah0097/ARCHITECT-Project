@@ -1,3 +1,4 @@
+-- RUN THIS ON SQL SERVER, in the portal's own database. It does not work on Oracle.
 IF OBJECT_ID(N'[__EFMigrationsHistory]') IS NULL
 BEGIN
     CREATE TABLE [__EFMigrationsHistory] (

@@ -1,17 +1,52 @@
 @model (string Root, string? PasswordUrl)
+@{
+    var role = User.FindFirstValue(ClaimTypes.Role);
+    var roleName = role == null ? "Customer" : Enum.Parse<StaffRole>(role).Label();
+}
+
 <ul class="nav navbar-nav align-items-center ms-auto flex-row flex-nowrap">
-    <li class="nav-item me-1"><a href="@(Model.Root)/notifications" class="nav-link bell" aria-label="Notifications">
-        <i class="ficon" data-feather="bell"></i><span class="badge rounded-pill bg-danger badge-up" data-bell hidden></span></a></li>
+    <li class="nav-item me-1">
+        <a href="@(Model.Root)/notifications" class="nav-link bell" aria-label="Notifications">
+            <i class="ficon" data-feather="bell"></i><span class="badge rounded-pill bg-danger badge-up" data-bell hidden></span>
+        </a>
+    </li>
     <li class="nav-item dropdown dropdown-user">
-        <a class="nav-link dropdown-toggle dropdown-user-link" id="dropdown-user" href="#" role="button" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false" aria-label="Account">
-            <div class="user-nav d-sm-flex d-none"><span class="user-name fw-bolder">@(User.Identity?.Name)</span>
-                <span class="user-status">@(User.FindFirstValue(ClaimTypes.Role) is { } role ? Enum.Parse<StaffRole>(role).Label() : "Customer")</span></div>
+        <a
+            class="nav-link dropdown-toggle dropdown-user-link"
+            id="dropdown-user"
+            href="#"
+            role="button"
+            data-bs-toggle="dropdown"
+            aria-haspopup="true"
+            aria-expanded="false"
+            aria-label="Account">
+            <div class="user-nav d-sm-flex d-none">
+                <span class="user-name fw-bolder">@(User.Identity?.Name)</span>
+                <span class="user-status">
+                    @roleName
+                </span>
+            </div>
             <span class="avatar bg-light-primary"><span class="avatar-content"><i data-feather="user"></i></span></span>
         </a>
         <div class="dropdown-menu dropdown-menu-end" aria-labelledby="dropdown-user">
-            @if (Model.Root == "/portal") { <a class="dropdown-item" href="/portal/profile"><i class="me-50" data-feather="user"></i> My profile</a> }
-            @if (Model.PasswordUrl != null) { <a class="dropdown-item" href="@Model.PasswordUrl"><i class="me-50" data-feather="lock"></i> Change password</a> }
-            <form method="post" action="@(Model.Root)/logout">@Html.AntiForgeryToken()<button class="dropdown-item w-100"><i class="me-50" data-feather="power"></i> Sign out</button></form>
+            @if (Model.Root == "/portal")
+            {
+                <a class="dropdown-item" href="/portal/profile">
+                    <i class="me-50" data-feather="user"></i> My profile
+                </a>
+            }
+            @if (Model.PasswordUrl != null)
+            {
+                <a class="dropdown-item" href="@Model.PasswordUrl">
+                    <i class="me-50" data-feather="lock"></i> Change password
+                </a>
+            }
+            <form method="post" action="@(Model.Root)/logout">
+                @Html.AntiForgeryToken()
+                <button class="dropdown-item w-100">
+                    <i class="me-50" data-feather="power"></i> Sign out
+                </button>
+            </form>
         </div>
     </li>
 </ul>

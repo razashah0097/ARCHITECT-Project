@@ -1,29 +1,138 @@
 @model AccountPage
-@{ var a = Model.Account; ViewData["Title"] = a.CustomerName; var url = $"/staff/customers/{a.Id}"; var manage = User.Is(StaffRole.ArchitectDepartment, StaffRole.SystemAdministrator); }
-<div class="page-head"><div><h1 class="h4 mb-25">@a.CustomerName</h1><div class="text-muted">CNIC @PlotIdentity.FormatCnic(a.Cnic), plot @a.PlotNo, block @a.Block</div></div>
-    <span class="badge rounded-pill badge-light-@(a.Blocked ? "danger" : a.ActivatedUtc == null ? "warning" : "success")">@(a.Blocked ? "Blocked" : a.ActivatedUtc == null ? "Not signed in yet" : "Active")</span></div>
-<div class="row"><div class="col-xl-8">
-    <div class="card"><h2 class="card-header h5">Account</h2><div class="card-body"><dl class="info-grid mb-1">
-        <div><dt>User name</dt><dd>@(a.UserName ?? "None: signs in with a code")</dd></div><div><dt>Registration no.</dt><dd>@(a.RegistrationNo ?? "–")</dd></div>
-        <div><dt>Mobile</dt><dd>@(a.ContactNo ?? "–")</dd></div><div><dt>Opened by</dt><dd>@(a.Source switch { AccountSource.Payment => "Verified payment", AccountSource.Staff => "Staff", _ => "Customer sign-up" })</dd></div>
-        <div><dt>Opened</dt><dd>@Show.Time(a.EligibleUtc)</dd></div><div><dt>Last sign-in</dt><dd>@Show.Time(a.LastLoginUtc)</dd></div></dl>
-        <partial name="_CustomerFacts" model="a" /></div></div>
-    <div class="card"><h2 class="card-header h5">Requests</h2><ul class="list-group list-group-flush">
-        @foreach (var r in Model.Requests) { <li class="list-group-item d-flex justify-content-between"><a href="/staff/requests/@r.Id">@r.RequestNo</a>@Show.Badge(r.Status)</li> }
-        @if (Model.Requests.Count == 0) { <li class="list-group-item text-muted">No requests yet.</li> }</ul></div>
-</div><div class="col-xl-4">
-    <div class="card"><h2 class="card-header h5">Files</h2><partial name="_CustomerFiles" model="Model.Files" /></div>
-    @if (manage)
+@{
+    var account = Model.Account;
+    ViewData["Title"] = account.CustomerName;
+    var url = $"/staff/customers/{account.Id}";
+    var manage = User.Is(StaffRole.ArchitectDepartment, StaffRole.SystemAdministrator);
+    var openedBy = account.Source switch
     {
-        <div class="card"><h2 class="card-header h5">Manage access</h2><div class="card-body">
-            @if (User.Is(StaffRole.ArchitectDepartment))
-            {
-                <form method="post" action="@url/contact" class="mb-2">@Html.AntiForgeryToken()<label class="form-label" for="mob">Mobile number for sign-in codes</label><div class="d-flex gap-50"><input id="mob" name="contactNo" value="@a.ContactNo" class="form-control" maxlength="20" /><button class="btn btn-outline-primary">Save</button></div></form>
-            }
-            <details class="reject mb-1"><summary class="btn btn-outline-primary">Set a temporary password</summary><form method="post" action="@url/password" autocomplete="off">@Html.AntiForgeryToken()
-                <p class="mb-0 small">Check the customer's CNIC first.</p>
-                <label class="form-label" for="un">User name</label><input id="un" name="userName" value="@a.UserName" class="form-control" minlength="3" maxlength="50" required />
-                <label class="form-label" for="pw">Temporary password</label><input id="pw" name="password" type="password" class="form-control" minlength="10" maxlength="200" autocomplete="new-password" required /><button class="btn btn-primary">Save</button></form></details>
-            <form method="post" action="@url/block">@Html.AntiForgeryToken()<input type="hidden" name="blocked" value="@(a.Blocked ? "false" : "true")" /><button class="btn btn-outline-danger">@(a.Blocked ? "Unblock" : "Block access")</button></form></div></div>
-    }
-</div></div>
+        AccountSource.Payment => "Verified payment",
+        AccountSource.Staff => "Staff",
+        _ => "Customer sign-up",
+    };
+}
+
+<div class="page-head">
+    <div>
+        <h1 class="h4 mb-25">@account.CustomerName</h1>
+        <div class="text-muted">CNIC @PlotIdentity.FormatCnic(account.Cnic), plot @account.PlotNo, block @account.Block</div>
+    </div>
+    @Show.AccountBadge(account)
+</div>
+<div class="row">
+    <div class="col-xl-8">
+        <div class="card">
+            <h2 class="card-header h5">Account</h2>
+            <div class="card-body">
+                <dl class="info-grid mb-1">
+                    <div>
+                        <dt>User name</dt>
+                        <dd>@(account.UserName ?? "None: signs in with a code")</dd>
+                    </div>
+                    <div>
+                        <dt>Registration no.</dt>
+                        <dd>@(account.RegistrationNo ?? "–")</dd>
+                    </div>
+                    <div>
+                        <dt>Mobile</dt>
+                        <dd>@(account.ContactNo ?? "–")</dd>
+                    </div>
+                    <div>
+                        <dt>Opened by</dt>
+                        <dd>
+                            @openedBy
+                        </dd>
+                    </div>
+                    <div>
+                        <dt>Opened</dt>
+                        <dd>@Show.Time(account.EligibleUtc)</dd>
+                    </div>
+                    <div>
+                        <dt>Last sign-in</dt>
+                        <dd>@Show.Time(account.LastLoginUtc)</dd>
+                    </div>
+                </dl>
+                <partial name="_CustomerFacts" model="account" />
+            </div>
+        </div>
+        <div class="card">
+            <h2 class="card-header h5">Requests</h2>
+            <ul class="list-group list-group-flush">
+                @foreach (var request in Model.Requests)
+                {
+                    <li class="list-group-item d-flex justify-content-between">
+                        <a href="/staff/requests/@request.Id">@request.RequestNo</a>@Show.Badge(request.Status)
+                    </li>
+                }
+                @if (Model.Requests.Count == 0)
+                {
+                    <li class="list-group-item text-muted">No requests yet.</li>
+                }
+            </ul>
+        </div>
+    </div>
+    <div class="col-xl-4">
+        <div class="card">
+            <h2 class="card-header h5">Files</h2>
+            <partial name="_CustomerFiles" model="Model.Files" />
+        </div>
+        @if (manage)
+        {
+            <div class="card">
+                <h2 class="card-header h5">Manage access</h2>
+                <div class="card-body">
+                    @if (User.Is(StaffRole.ArchitectDepartment))
+                    {
+                        <form method="post" action="@url/contact" class="mb-2">
+                            @Html.AntiForgeryToken()
+                            <label class="form-label" for="mob">Mobile number for sign-in codes</label>
+                            <div class="d-flex gap-50">
+                                <input
+                                    id="mob"
+                                    name="contactNo"
+                                    value="@account.ContactNo"
+                                    class="form-control"
+                                    maxlength="20" />
+                                <button class="btn btn-outline-primary">Save</button>
+                            </div>
+                        </form>
+                    }
+                    <details class="reject mb-1">
+                        <summary class="btn btn-outline-primary">Set a temporary password</summary>
+                        <form method="post" action="@url/password" autocomplete="off">
+                            @Html.AntiForgeryToken()
+                            <p class="mb-0 small">Check the customer's CNIC first.</p>
+                            <label class="form-label" for="un">User name</label>
+                            <input
+                                id="un"
+                                name="userName"
+                                value="@account.UserName"
+                                class="form-control"
+                                minlength="3"
+                                maxlength="50"
+                                required />
+                            <label class="form-label" for="pw">Temporary password</label>
+                            <input
+                                id="pw"
+                                name="password"
+                                type="password"
+                                class="form-control"
+                                minlength="10"
+                                maxlength="200"
+                                autocomplete="new-password"
+                                required />
+                            <button class="btn btn-primary">Save</button>
+                        </form>
+                    </details>
+                    <form method="post" action="@url/block">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="blocked" value="@(account.Blocked ? "false" : "true")" />
+                        <button class="btn btn-outline-danger">
+                            @(account.Blocked ? "Unblock" : "Block access")
+                        </button>
+                    </form>
+                </div>
+            </div>
+        }
+    </div>
+</div>

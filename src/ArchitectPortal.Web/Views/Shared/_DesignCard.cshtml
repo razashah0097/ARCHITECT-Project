@@ -1,21 +1,69 @@
 @model MessagesModel
-@{ var r = Model.Request; }
+@{
+    var request = Model.Request;
+}
+
 <div class="card" id="design" data-live>
-    <div class="card-header"><h2 class="h5 mb-0">Design information</h2>@if (r.Urgency != Urgency.None) { @Show.Badge(r.Urgency) }</div>
-    <div class="card-body"><dl class="info-grid">
-        <div><dt>Nature of construction</dt><dd>@(r.NatureOfConstruction ?? "–")</dd></div>
-        <div><dt>Design process</dt><dd>@(r.DesignProcess == DesignProcess.InHouse ? "In-house" : "Out-of-house")</dd></div>
-        <div><dt>Design type</dt><dd>@r.DesignType.Label()</dd></div>
-        <div><dt>Architect</dt><dd>@(r.ArchitectName ?? "–")@if (r.ArchitectContact != null) { <div class="small text-muted">@r.ArchitectContact</div> }</dd></div>
-        <div><dt>Structural engineer</dt><dd>@(r.EngineerName ?? "–")@if (r.EngineerFirm != null) { <div class="small text-muted">@r.EngineerFirm</div> }</dd></div>
-        <div><dt>Urgency</dt><dd>@r.Urgency.Label()</dd></div>
-        <div><dt>Optional features</dt><dd>@(r.OptionalFeatures ?? "–")</dd></div>
-    </dl>
-    @if (!Model.Customer && !r.IsClosed && User.Is(StaffRole.ArchitectDepartment))
-    {
-        <details class="mt-1"><summary class="btn btn-sm btn-outline-primary">Edit</summary>
-            <form method="post" action="/staff/requests/@r.Id/design" class="mt-1">@Html.AntiForgeryToken()
-                <partial name="_DesignFields" model="r" /><button class="btn btn-primary mt-1">Save</button></form></details>
-    }
+    <div class="card-header">
+        <h2 class="h5 mb-0">Design information</h2>
+        @if (request.Urgency != Urgency.None)
+        {
+            @Show.Badge(request.Urgency)
+        }
+    </div>
+    <div class="card-body">
+        <dl class="info-grid">
+            <div>
+                <dt>Nature of construction</dt>
+                <dd>@(request.NatureOfConstruction ?? "–")</dd>
+            </div>
+            <div>
+                <dt>Design process</dt>
+                <dd>@(request.DesignProcess == DesignProcess.InHouse ? "In-house" : "Out-of-house")</dd>
+            </div>
+            <div>
+                <dt>Design type</dt>
+                <dd>@request.DesignType.Label()</dd>
+            </div>
+            <div>
+                <dt>Architect</dt>
+                <dd>
+                    @(request.ArchitectName ?? "–")
+                    @if (request.ArchitectContact != null)
+                    {
+                        <div class="small text-muted">@request.ArchitectContact</div>
+                    }
+                </dd>
+            </div>
+            <div>
+                <dt>Structural engineer</dt>
+                <dd>
+                    @(request.EngineerName ?? "–")
+                    @if (request.EngineerFirm != null)
+                    {
+                        <div class="small text-muted">@request.EngineerFirm</div>
+                    }
+                </dd>
+            </div>
+            <div>
+                <dt>Urgency</dt>
+                <dd>@request.Urgency.Label()</dd>
+            </div>
+            <div>
+                <dt>Optional features</dt>
+                <dd>@(request.OptionalFeatures ?? "–")</dd>
+            </div>
+        </dl>
+        @if (!Model.Customer && !request.IsClosed && User.Is(StaffRole.ArchitectDepartment))
+        {
+            <details class="mt-1">
+                <summary class="btn btn-sm btn-outline-primary">Edit</summary>
+                <form method="post" action="/staff/requests/@request.Id/design" class="mt-1">
+                    @Html.AntiForgeryToken()
+                    <partial name="_DesignFields" model="request" />
+                    <button class="btn btn-primary mt-1">Save</button>
+                </form>
+            </details>
+        }
     </div>
 </div>

@@ -1,15 +1,58 @@
 @model InspectionPage
-@{ Layout = null; var i = Model.Inspection; var r = i.Request!; ViewData["Title"] = "Inspection report " + i.InspectionNo; var root = Model.Customer ? "/portal" : "/staff"; }
+@{
+    Layout = null;
+    var inspection = Model.Inspection;
+    var request = inspection.Request!;
+    ViewData["Title"] = "Inspection report " + inspection.InspectionNo;
+    var root = Model.Customer ? "/portal" : "/staff";
+}
+
 <!DOCTYPE html>
-<html lang="en"><head><partial name="_Head" /></head>
-<body class="print-body"><div class="report">
-<div class="print-tools"><a class="btn btn-outline-secondary" href="@root/inspections/@i.Id">Back</a> <button class="btn btn-primary" data-print>Print or save as PDF</button></div>
-<div class="text-muted">@Show.Options.DepartmentName</div>
-<h1 class="h4">Site inspection report @i.InspectionNo</h1>
-<dl class="info-grid mb-1">
-    <div><dt>Stage</dt><dd>@i.Stage!.Name</dd></div><div><dt>Visit</dt><dd>@i.VisitNo</dd></div>
-    <div><dt>Client</dt><dd>@r.CustomerName</dd></div><div><dt>Plot</dt><dd>@r.PlotNo, block @r.Block, @r.ProjectName</dd></div>
-    <div><dt>Request</dt><dd>@r.RequestNo</dd></div><div><dt>Visit requested</dt><dd>@Show.Time(i.RequestedUtc)</dd></div></dl>
-<partial name="_InspectionResult" model="Model" />
-<p class="small text-muted mt-2">This report covers the stage named above at the time of the visit. It is not full-time supervision of the construction, and it is not a warranty. The contractor remains responsible for workmanship and safety.</p>
-</div><script src="~/js/portal.js" asp-append-version="true"></script></body></html>
+<html lang="en">
+<head>
+    <partial name="_Head" />
+</head>
+<body class="print-body">
+    <div class="report">
+        <div class="print-tools">
+            <a class="btn btn-outline-secondary" href="@root/inspections/@inspection.Id">Back</a>
+            <button class="btn btn-primary" data-print>Print or save as PDF</button>
+        </div>
+        <div class="text-muted">@Show.Options.DepartmentName</div>
+        <h1 class="h4">Site inspection report @inspection.InspectionNo</h1>
+        <dl class="info-grid mb-1">
+            <div>
+                <dt>Stage</dt>
+                <dd>@inspection.Stage!.Name</dd>
+            </div>
+            <div>
+                <dt>Visit</dt>
+                <dd>@inspection.VisitNo</dd>
+            </div>
+            <div>
+                <dt>Client</dt>
+                <dd>@request.CustomerName</dd>
+            </div>
+            <div>
+                <dt>Plot</dt>
+                <dd>@request.PlotNo, block @request.Block, @request.ProjectName</dd>
+            </div>
+            <div>
+                <dt>Request</dt>
+                <dd>@request.RequestNo</dd>
+            </div>
+            <div>
+                <dt>Visit requested</dt>
+                <dd>@Show.Time(inspection.RequestedUtc)</dd>
+            </div>
+        </dl>
+        <partial name="_InspectionResult" model="Model" />
+        <p class="small text-muted mt-2">
+            This report covers the stage named above at the time of the visit. It is not full-time supervision
+            of the construction, and it is not a warranty. The contractor remains responsible for workmanship
+            and safety.
+        </p>
+    </div>
+    <script src="~/js/portal.js" asp-append-version="true"></script>
+</body>
+</html>

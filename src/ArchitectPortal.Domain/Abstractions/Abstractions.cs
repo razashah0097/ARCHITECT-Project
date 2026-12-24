@@ -35,15 +35,29 @@ public interface IPortalDb
 
 /// <summary>One row of the VW_ARCH_PLOT_INFO view over MEM_PLOT.</summary>
 public record PlotInfo(
-    string PlotRef, string ProjectId, string ProjectName, string PlotNo, string Block,
-    string PlotSize, decimal PlotAreaSqft, string? PlotCategory,
-    string CustomerName, string Cnic, string? ContactNo);
+    string PlotRef,
+    string ProjectId,
+    string ProjectName,
+    string PlotNo,
+    string Block,
+    string PlotSize,
+    decimal PlotAreaSqft,
+    string? PlotCategory,
+    string CustomerName,
+    string Cnic,
+    string? ContactNo
+);
 
 /// <summary>Read-only access to the organisation's plot records.</summary>
 public interface IPlotDirectory
 {
     /// <summary>Exact match on each value given. At least a plot number or a CNIC is needed.</summary>
-    Task<IReadOnlyList<PlotInfo>> SearchAsync(string? plotNo, string? block, string? cnic, CancellationToken ct = default);
+    Task<IReadOnlyList<PlotInfo>> SearchAsync(
+        string? plotNo,
+        string? block,
+        string? cnic,
+        CancellationToken ct = default
+    );
     Task<PlotInfo?> FindAsync(string plotRef, CancellationToken ct = default);
 }
 

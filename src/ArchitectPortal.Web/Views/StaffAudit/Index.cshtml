@@ -1,16 +1,67 @@
 @model AuditPage
-@{ ViewData["Title"] = "Audit trail"; }
+@{
+    ViewData["Title"] = "Audit trail";
+}
+
 <h1 class="h4 mb-2">Audit trail</h1>
-<div class="card"><form class="card-body filter-row">
-        <input name="actor" value="@Model.Actor" class="form-control" placeholder="Person" aria-label="Person" />
-        <select name="entity" class="form-select" aria-label="Record type"><option value="">Any record</option>@foreach (var e in Model.Entities) { <option selected="@(e == Model.Entity)">@e</option> }</select>
-        <input name="entityId" value="@Model.EntityId" class="form-control" placeholder="Record ID" aria-label="Record ID" />
-        <button class="btn btn-outline-primary">Filter</button></form>
-    <div class="table-responsive"><table class="table mb-0"><thead><tr><th>Time</th><th>Person</th><th>Action</th><th>Record</th><th>Details</th></tr></thead><tbody>
-        @foreach (var a in Model.List.Items)
-        {
-            <tr><td class="text-nowrap">@Show.Time(a.AtUtc)</td><td>@a.Actor<div class="small text-muted">@a.IpAddress</div></td><td>@a.Action</td><td>@a.Entity @a.EntityId</td>
-                <td>@if (a.Changes != null) { <details><summary>Show</summary><code class="audit-json">@a.Changes</code></details> }</td></tr>
-        }
-    </tbody></table></div>
-    <partial name="_Pager" model="new PagerModel(Model.List.Page, Model.List.Pages, Model.List.Total)" /></div>
+<div class="card">
+    <form class="card-body filter-row">
+        <input
+            name="actor"
+            value="@Model.Actor"
+            class="form-control"
+            placeholder="Person"
+            aria-label="Person" />
+        <select name="entity" class="form-select" aria-label="Record type">
+            <option value="">Any record</option>
+            @foreach (var entity in Model.Entities)
+            {
+                <option selected="@(entity == Model.Entity)">@entity</option>
+            }
+        </select>
+        <input
+            name="entityId"
+            value="@Model.EntityId"
+            class="form-control"
+            placeholder="Record ID"
+            aria-label="Record ID" />
+        <button class="btn btn-outline-primary">Filter</button>
+    </form>
+    <div class="table-responsive">
+        <table class="table mb-0">
+            <thead>
+                <tr>
+                    <th>Time</th>
+                    <th>Person</th>
+                    <th>Action</th>
+                    <th>Record</th>
+                    <th>Details</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var entry in Model.List.Items)
+                {
+                    <tr>
+                        <td class="text-nowrap">@Show.Time(entry.AtUtc)</td>
+                        <td>
+                            @entry.Actor
+                            <div class="small text-muted">@entry.IpAddress</div>
+                        </td>
+                        <td>@entry.Action</td>
+                        <td>@entry.Entity @entry.EntityId</td>
+                        <td>
+                            @if (entry.Changes != null)
+                            {
+                                <details>
+                                    <summary>Show</summary>
+                                    <code class="audit-json">@entry.Changes</code>
+                                </details>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <partial name="_Pager" model="new PagerModel(Model.List.Page, Model.List.Pages, Model.List.Total)" />
+</div>
