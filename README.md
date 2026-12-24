@@ -39,7 +39,7 @@ To try a sign-up: open `/portal/sign-up`, use plot `102`, block `A`, CNIC `00000
 The portal reads one view, `VW_ARCH_PLOT_INFO`, and never writes to `MEM_PLOT`.
 
 1. Put your real column names into `db/plot-view.oracle.sql` and run it. For SQL Server, follow the view in `db/sample-plot-source.sqlserver.sql`.
-2. Set `PlotSource:Provider` to `Oracle` or `SqlServer`, and `PlotSource:ConnectionString`. Use a login that can only read the view.
+2. Set `PlotSource:Provider` to `Oracle` or `SqlServer`, and `PlotSource:ConnectionString` to that database, for example `User Id=ARCH_PORTAL_RO;Password=...;Data Source=server:1521/service` for Oracle. Use a login that can only read the view. With `Oracle`, the site does not start when this connection is missing or is not written for Oracle.
 
 The script here is a template. The version with the real table and column names is in the project's `ArchitectPortal.zip`, and stays out while this repository is public.
 

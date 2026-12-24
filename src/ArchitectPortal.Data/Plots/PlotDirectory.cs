@@ -13,6 +13,8 @@ public class PlotSourceOptions
     public string Provider { get; set; } = "SqlServer";
     public string ConnectionString { get; set; } = "";
     public string ViewName { get; set; } = "VW_ARCH_PLOT_INFO";
+
+    public bool IsOracle => Provider.Equals("Oracle", StringComparison.OrdinalIgnoreCase);
 }
 
 /// <summary>
@@ -30,7 +32,7 @@ public class PlotDirectory : IPlotDirectory
     public PlotDirectory(IOptions<PlotSourceOptions> options)
     {
         _options = options.Value;
-        _oracle = _options.Provider.Equals("Oracle", StringComparison.OrdinalIgnoreCase);
+        _oracle = _options.IsOracle;
         if (!_oracle && !_options.Provider.Equals("SqlServer", StringComparison.OrdinalIgnoreCase))
         {
             throw new InvalidOperationException("PlotSource:Provider must be SqlServer or Oracle.");
@@ -42,6 +44,34 @@ public class PlotDirectory : IPlotDirectory
         )
         {
             throw new InvalidOperationException("PlotSource:ViewName is not a valid view name.");
+        }
+
+        if (_oracle)
+        {
+            CheckOracleConnection(_options.ConnectionString);
+        }
+    }
+
+    private static void CheckOracleConnection(string connectionString)
+    {
+        const string example = "User Id=ARCH_PORTAL_RO;Password=...;Data Source=server:1521/service";
+        if (string.IsNullOrWhiteSpace(connectionString))
+        {
+            throw new InvalidOperationException(
+                $"PlotSource:Provider is Oracle, but PlotSource:ConnectionString is empty. Fill in the Oracle connection, for example: {example}"
+            );
+        }
+
+        try
+        {
+            using var connection = new OracleConnection(connectionString);
+        }
+        catch (ArgumentException ex)
+        {
+            throw new InvalidOperationException(
+                $"PlotSource:ConnectionString is not a valid Oracle connection string. It should look like this: {example}",
+                ex
+            );
         }
     }
 

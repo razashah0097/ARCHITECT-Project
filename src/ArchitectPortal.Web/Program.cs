@@ -54,6 +54,9 @@ builder.Services.AddRateLimiter(o =>
 
 var app = builder.Build();
 
+// Checks the PlotSource settings now, so that a mistake stops the site at the start with a clear message.
+app.Services.GetRequiredService<IPlotDirectory>();
+
 using (var scope = app.Services.CreateScope())
 {
     var setup = scope.ServiceProvider.GetRequiredService<DatabaseSetup>();

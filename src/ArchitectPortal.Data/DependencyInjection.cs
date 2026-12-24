@@ -22,10 +22,10 @@ public static class DependencyInjection
         );
         services.AddScoped<IPortalDb>(p => p.GetRequiredService<PortalDbContext>());
         services.Configure<PlotSourceOptions>(config.GetSection("PlotSource"));
-        // Without its own connection string, the plot view is expected in the portal database.
+        // Without its own connection string, a SQL Server plot view is expected in the portal database.
         services.PostConfigure<PlotSourceOptions>(o =>
         {
-            if (string.IsNullOrWhiteSpace(o.ConnectionString))
+            if (string.IsNullOrWhiteSpace(o.ConnectionString) && !o.IsOracle)
             {
                 o.ConnectionString = connection;
             }

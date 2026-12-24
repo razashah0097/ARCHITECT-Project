@@ -1,5 +1,8 @@
+using ArchitectPortal.Data;
 using ArchitectPortal.Data.Plots;
 using ArchitectPortal.Domain.Abstractions;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
 namespace ArchitectPortal.Tests;
@@ -39,6 +42,25 @@ public class PlotDirectoryTests : IClassFixture<PortalFixture>
         Assert.Null(await directory.FindAsync("nothing"));
         Assert.Empty(await directory.SearchAsync(null, "A", null));
         Assert.Empty(await directory.SearchAsync("' OR 1=1 --", null, null));
+    }
+
+    [
+        Theory,
+        InlineData("", "PlotSource:ConnectionString is empty"),
+        InlineData("Server=localhost;Database=ArchitectPortal", "not a valid Oracle connection string")
+    ]
+    public void Oracle_needs_its_own_connection_string(string connection, string expected)
+    {
+        var settings = new Dictionary<string, string?>
+        {
+            ["ConnectionStrings:Portal"] = _f.Connection,
+            ["PlotSource:Provider"] = "Oracle",
+            ["PlotSource:ConnectionString"] = connection,
+        };
+        var config = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
+        using var services = new ServiceCollection().AddPortalData(config).BuildServiceProvider();
+        var error = Assert.Throws<InvalidOperationException>(() => services.GetRequiredService<IPlotDirectory>());
+        Assert.Contains(expected, error.Message);
     }
 
     [
