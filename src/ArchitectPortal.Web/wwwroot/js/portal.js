@@ -22,6 +22,42 @@
   });
   window.addEventListener('pageshow', () => document.querySelectorAll('form[data-sent]').forEach(f => delete f.dataset.sent));
 
+  // Tabs. The open tab is kept in the address, so a refresh returns to it, and is carried over a form that comes
+  // back to the same page.
+  const tab = id => document.getElementById('open-' + id);
+  const open = id => { const t = tab(id); if (t && !t.classList.contains('active')) t.click(); };
+  const openTabs = root => [...root.querySelectorAll('[data-bs-toggle="tab"].active')].map(t => t.id.slice(5));
+  document.addEventListener('shown.bs.tab', e => {
+    if (e.target.closest('.page-tabs')) {
+      history.replaceState(null, '', '#t-' + e.target.id.slice(5));
+      e.target.scrollIntoView({ block: 'nearest', inline: 'center' });
+    }
+    chat();
+  });
+  document.addEventListener('submit', e => {
+    if (e.target.method === 'post' && !e.defaultPrevented) sessionStorage.setItem('tabs', JSON.stringify({ page: location.pathname, open: openTabs(document) }));
+  });
+  // A field that is not filled in may be on another tab: show it, so that the browser can point to it.
+  document.addEventListener('invalid', e => {
+    const pane = e.target.closest('.tab-pane');
+    if (!pane || pane.classList.contains('active')) return;
+    e.preventDefault();
+    if (document.querySelector('.tab-pane.active :invalid')) return;
+    open(pane.id.slice(5));
+    setTimeout(() => e.target.reportValidity(), 200);
+  }, true);
+  document.addEventListener('click', e => {
+    const next = e.target.closest('[data-next-tab]');
+    if (!next) return;
+    const missing = next.closest('.tab-pane').querySelector(':invalid');
+    if (missing) missing.reportValidity(); else open(next.dataset.nextTab);
+  });
+  function firstTabs() {
+    const back = JSON.parse(sessionStorage.getItem('tabs') || '{}');
+    sessionStorage.removeItem('tabs');
+    if (location.hash.startsWith('#t-')) open(location.hash.slice(3)); else if (back.page === location.pathname) back.open.forEach(open);
+  }
+
   // Vuexy's icons: each <i data-feather> becomes a drawing. The parts that update live are remembered as the
   // server sent them, so that the drawings do not count as a change.
   const content = el => el.innerHTML.replace(/(name="__RequestVerificationToken"[^>]*value=")[^"]*/g, '$1');
@@ -33,6 +69,7 @@
 
   const chat = () => { const c = document.getElementById('messages'); if (c) c.scrollTop = c.scrollHeight; };
   chat();
+  firstTabs();
 
   if (!body.dataset.hub || !window.signalR) return;
 
@@ -60,7 +97,9 @@
       if (!now || content(now) === sent.get(old.id)) return;
       if (busy(old)) { skipped = true; return; }
       remember(now);
+      const shown = openTabs(old);
       old.replaceWith(document.importNode(now, true));
+      shown.forEach(open);
     });
     icons();
     chat();

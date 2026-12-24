@@ -1,0 +1,10 @@
+@model IEnumerable<TabItem>
+<ul class="nav nav-tabs page-tabs" role="tablist">
+    @{ var first = true; }
+    @foreach (var t in Model)
+    {
+        <li class="nav-item" role="presentation"><button type="button" class="nav-link @(first ? "active" : "")" id="open-@t.Id" role="tab" data-bs-toggle="tab" data-bs-target="#pane-@t.Id" aria-controls="pane-@t.Id" aria-selected="@(first ? "true" : "false")">
+            @t.Text<span id="count-@t.Id" data-live>@if (t.Count > 0) { <span class="badge rounded-pill badge-light-warning ms-50">@t.Count<span class="visually-hidden"> waiting</span></span> }</span></button></li>
+        first = false;
+    }
+</ul>

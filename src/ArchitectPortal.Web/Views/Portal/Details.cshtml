@@ -4,10 +4,20 @@
     var active = !r.IsClosed && r.PaymentStatus == PaymentStatus.Paid;
     var needed = r.Documents.Where(d => d.Status is DocumentStatus.Pending or DocumentStatus.Rejected).ToList();
     var questions = r.Messages.Where(m => m.Kind == MessageKind.InformationRequest && m.AnsweredUtc == null).ToList();
+    var tabs = new List<TabItem>
+    {
+        new("overview", "Overview", active ? needed.Count + questions.Count : 0), new("documents", "Documents"), new("payment", "Payment"),
+        new("messages", "Messages"), new("drawings", "Drawings")
+    };
+    if (Model.Inspections is { } visits) tabs.Add(new("inspections", "Site inspections", visits.Stages.Count(s => s.NeedsCorrection)));
+    tabs.Add(new("history", "Progress"));
 }
 <div data-request="@r.Id"></div>
 <div class="page-head" id="head" data-live><div><h1 class="h4 mb-25">Request @r.RequestNo</h1><div class="text-muted">Plot @r.PlotNo, block @r.Block, @r.ProjectName</div></div><div class="d-flex gap-50">@Show.Badge(r.Status) @Show.Badge(r.PaymentStatus)</div></div>
 <partial name="_Steps" model="r" />
+<partial name="_Tabs" model="tabs" />
+<div class="tab-content">
+<section class="tab-pane active" id="pane-overview" role="tabpanel" aria-labelledby="open-overview" tabindex="-1">
     <div id="todo" data-live>
     @if (active && (needed.Count > 0 || questions.Count > 0))
     {
@@ -30,15 +40,23 @@
         </ul></div>
     }
     </div>
-<partial name="_PlotCard" model="r" />
-<partial name="_DesignCard" model="new MessagesModel(r, true)" />
-<div class="row"><div class="col-xl-8">
+    <partial name="_PlotCard" model="r" />
+    <partial name="_DesignCard" model="new MessagesModel(r, true)" />
+</section>
+<section class="tab-pane" id="pane-documents" role="tabpanel" aria-labelledby="open-documents" tabindex="-1">
     <div class="card" id="documents" data-live><h2 class="card-header h5">Documents</h2><div class="table-responsive"><table class="table mb-0"><thead><tr><th>Document</th><th>Status</th><th>File</th></tr></thead><tbody>
         @foreach (var d in r.Documents)
         {
             <tr><td>@d.Name@if (d.Remarks != null) { <div class="small text-muted">@d.Remarks</div> }</td><td>@Show.Badge(d.Status)</td><td>@if (d.CurrentFile is { } f) { @f.OriginalName <partial name="_FileLinks" model="f" /> }</td></tr>
         }
     </tbody></table></div></div>
+</section>
+<section class="tab-pane" id="pane-payment" role="tabpanel" aria-labelledby="open-payment" tabindex="-1">
+    <div class="card" id="fee" data-live><h2 class="card-header h5">Payment</h2><div class="card-body">
+        @if (r.Challans.Count == 0) { <p class="text-muted mb-0">No challan yet.</p> }
+        @foreach (var c in r.Challans) { <div class="d-flex justify-content-between align-items-center py-50"><div><a href="/portal/challans/@c.Id">@c.ChallanNo</a><div>@Show.Money(c.Amount)</div><div class="small text-muted">Due @Show.Date(c.DueDate)</div></div>@Show.Badge(c.Status)</div> }</div></div>
+</section>
+<section class="tab-pane" id="pane-messages" role="tabpanel" aria-labelledby="open-messages" tabindex="-1">
     <div class="card"><h2 class="card-header h5">Messages with the department</h2><div class="card-body"><partial name="_Messages" model="new MessagesModel(r, true)" />
         @if (active)
         {
@@ -47,14 +65,17 @@
                 <div class="filter-row"><input type="file" name="file" class="form-control" accept=".pdf,.jpg,.jpeg,.png" aria-label="Attachment" />
                     <label class="form-check mb-0"><input type="checkbox" class="form-check-input" name="additionalInfo" value="true" /> This is additional information for my drawing</label><button class="btn btn-primary">Send</button></div></form>
         }</div></div>
+</section>
+<section class="tab-pane" id="pane-drawings" role="tabpanel" aria-labelledby="open-drawings" tabindex="-1">
     <div class="card"><h2 class="card-header h5">Drawings</h2><div class="card-body"><partial name="_Drawings" model="new MessagesModel(r, true)" /></div></div>
-</div><div class="col-xl-4">
-    @if (r.Status != RequestStatus.Cancelled && r.Drawings.Any(d => d.SharedWithCustomer))
-    {
-        <div class="card"><h2 class="card-header h5">Site inspections</h2><div class="card-body"><p>Building from these drawings? Request a visit before each structural stage is covered.</p><a class="btn btn-primary" href="@url/inspections">Open inspections</a></div></div>
-    }
+</section>
+@if (Model.Inspections != null)
+{
+<section class="tab-pane" id="pane-inspections" role="tabpanel" aria-labelledby="open-inspections" tabindex="-1">
+    <partial name="_InspectionStages" model="Model.Inspections" />
+</section>
+}
+<section class="tab-pane" id="pane-history" role="tabpanel" aria-labelledby="open-history" tabindex="-1">
     <partial name="_Timeline" model="r" />
-    <div class="card" id="fee" data-live><h2 class="card-header h5">Payment</h2><div class="card-body">
-        @if (r.Challans.Count == 0) { <p class="text-muted mb-0">No challan yet.</p> }
-        @foreach (var c in r.Challans) { <div class="d-flex justify-content-between align-items-center py-50"><div><a href="/portal/challans/@c.Id">@c.ChallanNo</a><div>@Show.Money(c.Amount)</div><div class="small text-muted">Due @Show.Date(c.DueDate)</div></div>@Show.Badge(c.Status)</div> }</div></div>
-</div></div>
+</section>
+</div>

@@ -63,7 +63,10 @@ public record RequestListPage(RequestFilter Filter, Paged<ArchRequest> List);
 
 public record NewRequestPage(string? PlotNo, string? Block, string? Cnic, IReadOnlyList<PlotInfo>? Plots, IReadOnlyDictionary<string, ArchRequest> OpenRequests, string? Error);
 
-public record RequestPage(ArchRequest Request, FeeQuote? Quote, string? QuoteError);
+/// <summary>One tab. Its section has the id "pane-" and this id. The count is what waits for the reader there.</summary>
+public record TabItem(string Id, string Text, int Count = 0);
+
+public record RequestPage(ArchRequest Request, FeeQuote? Quote, string? QuoteError, StagesPage? Inspections);
 
 public record ChallanListPage(PaymentStatus? Status, string? Q, Paged<Challan> List);
 

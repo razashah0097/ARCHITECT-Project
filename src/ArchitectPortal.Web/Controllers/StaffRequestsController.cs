@@ -12,7 +12,7 @@ namespace ArchitectPortal.Web.Controllers;
 [Route("staff/requests"), StaffOnly]
 public class StaffRequestsController(
     IPortalDb db, IPlotDirectory plots, RequestService requests, ChallanService challans, FeeService fees,
-    PortalAccessService access, ILogger<StaffRequestsController> log) : Controller
+    PortalAccessService access, InspectionService inspections, PortalClock clock, ILogger<StaffRequestsController> log) : Controller
 {
     [HttpGet("")]
     public async Task<IActionResult> Index([FromQuery] RequestFilter f, CancellationToken ct)
@@ -81,7 +81,8 @@ public class StaffRequestsController(
             try { quote = await fees.QuoteAsync(r, ct); }
             catch (DomainRuleException e) { quoteError = e.Message; }
         }
-        return View(new RequestPage(r, quote, quoteError));
+        return View(new RequestPage(r, quote, quoteError, r.Status != RequestStatus.Cancelled && r.Drawings.Any(d => d.SharedWithCustomer)
+            ? new StagesPage(r, await inspections.StagesAsync(id, ct), false, clock.Today.ToString("yyyy-MM-dd")) : null));
     }
 
     [HttpPost("{id:int}/covered-area"), StaffOnly(StaffRole.ArchitectDepartment)]

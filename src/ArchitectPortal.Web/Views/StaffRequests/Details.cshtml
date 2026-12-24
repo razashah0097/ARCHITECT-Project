@@ -8,6 +8,16 @@
     var verifier = open && User.Is(StaffRole.ArchitectDepartment, StaffRole.DocumentVerificationOfficer);
     var next = RequestService.NextStatuses(r.Status);
     var activeChallan = r.Challans.FirstOrDefault(c => c.Status is PaymentStatus.ChallanGenerated or PaymentStatus.Paid);
+    var side = architect && next.Count > 0 || r.Notes != null;
+    var tabs = new List<TabItem>
+    {
+        new("overview", "Overview"),
+        new("documents", "Documents", r.IsClosed ? 0 : r.Documents.Count(d => d.Status is DocumentStatus.Uploaded or DocumentStatus.UnderVerification)),
+        new("payment", "Payment"), new("messages", "Messages"), new("drawings", "Drawings")
+    };
+    if (Model.Inspections is { } visits) tabs.Add(new("inspections", "Site inspections", visits.Stages.Count(s => s.Latest is { IsOpen: true })));
+    if (r.PortalAccount != null) tabs.Add(new("access", "Customer access"));
+    tabs.Add(new("history", "History"));
 }
 <div data-request="@r.Id"></div>
 @if (TempData["CounterCode"] is string code)
@@ -17,10 +27,31 @@
 <div class="page-head" id="head" data-live><div><h1 class="h4 mb-25">@r.RequestNo</h1><div class="text-muted">@r.CustomerName, plot @r.PlotNo, block @r.Block</div></div>
     <div class="d-flex gap-50">@Show.Badge(r.Status) @Show.Badge(r.PaymentStatus)</div></div>
 <partial name="_Steps" model="r" />
-<partial name="_PlotCard" model="r" />
-<partial name="_DesignCard" model="new MessagesModel(r, false)" />
-<div class="row">
-<div class="col-xl-8">
+<partial name="_Tabs" model="tabs" />
+<div class="tab-content">
+<section class="tab-pane active" id="pane-overview" role="tabpanel" aria-labelledby="open-overview" tabindex="-1">
+<div class="row"><div class="@(side ? "col-xl-8" : "col-12")">
+    <partial name="_PlotCard" model="r" />
+    <partial name="_DesignCard" model="new MessagesModel(r, false)" />
+</div><div class="col-xl-4">
+    @if (architect && next is [RequestStatus.Cancelled])
+    {
+        <details class="card"><summary class="card-body text-danger">Cancel this request</summary><form method="post" action="@url/status" class="card-body pt-0">@Html.AntiForgeryToken()
+            <input type="hidden" name="to" value="Cancelled" />
+            <label class="form-label" for="note">Reason</label><input id="note" name="note" class="form-control mb-1" maxlength="1000" required />
+            <button class="btn btn-danger">Cancel request</button></form></details>
+    }
+    else if (architect && next.Count > 0)
+    {
+        <div class="card"><h2 class="card-header h5">Move the request</h2><form method="post" action="@url/status" class="card-body">@Html.AntiForgeryToken()
+            <label class="form-label" for="to">New status</label><select id="to" name="to" class="form-select mb-1">@foreach (var s in next) { <option value="@s">@s.Label()</option> }</select>
+            <label class="form-label" for="note">Note (the customer can see it)</label><input id="note" name="note" class="form-control mb-1" maxlength="1000" />
+            <button class="btn btn-primary">Change status</button></form></div>
+    }
+    @if (r.Notes != null) { <div class="card"><h2 class="card-header h5">Internal notes</h2><div class="card-body chat-text">@r.Notes</div></div> }
+</div></div>
+</section>
+<section class="tab-pane" id="pane-documents" role="tabpanel" aria-labelledby="open-documents" tabindex="-1">
     <div class="card">
         <div class="card-header d-flex justify-content-between align-items-center"><h2 class="h5 mb-0">Documents</h2>
             @if (verifier && r.Documents.Any(d => d.Status == DocumentStatus.Required))
@@ -65,47 +96,8 @@
         }
     </div>
 
-    <div class="card"><h2 class="card-header h5">Messages with the customer</h2><div class="card-body">
-        <partial name="_Messages" model="new MessagesModel(r, false)" />
-        @if (r.PortalAccountId == null || r.PaymentStatus != PaymentStatus.Paid) { <p class="small text-muted mt-1 mb-0">Messages open once payment is verified and the customer can use the portal.</p> }
-        else if (verifier)
-        {
-            <form method="post" action="@url/messages" enctype="multipart/form-data" class="mt-1">@Html.AntiForgeryToken()
-                <textarea name="body" class="form-control mb-50" rows="3" maxlength="4000" placeholder="Write to the customer" aria-label="Message" required></textarea>
-                <div class="filter-row"><input type="file" name="file" class="form-control" accept=".pdf,.jpg,.jpeg,.png" aria-label="Attachment" />
-                    <label class="form-check mb-0"><input type="checkbox" class="form-check-input" name="needsAnswer" value="true" /> Needs an answer</label>
-                    <button class="btn btn-primary">Send</button></div></form>
-        }
-    </div></div>
-
-    <div class="card"><h2 class="card-header h5">Drawings</h2><div class="card-body">
-        <partial name="_Drawings" model="new MessagesModel(r, false)" />
-        @if (architect && r.Status is RequestStatus.DrawingInProgress or RequestStatus.DrawingUploaded && architect)
-        {
-            <form method="post" action="@url/drawings" enctype="multipart/form-data" class="filter-row">@Html.AntiForgeryToken()
-                <input name="title" class="form-control" placeholder="Title, for example Ground floor plan" aria-label="Drawing title" maxlength="200" required />
-                <select name="discipline" class="form-select" aria-label="Discipline"><option value="Architecture">Architecture</option><option value="Structure">Structure</option><option value="Mep">MEP</option></select>
-                <input type="file" name="file" class="form-control" accept=".pdf,.dwg,.dxf,.jpg,.jpeg,.png" aria-label="Drawing file" required />
-                <label class="form-check mb-0"><input type="checkbox" class="form-check-input" name="share" value="true" /> Share with customer</label>
-                <button class="btn btn-primary">Upload</button></form>
-        }
-    </div></div>
-</div>
-<div class="col-xl-4">
-    @if (architect && next is [RequestStatus.Cancelled])
-    {
-        <details class="card"><summary class="card-body text-danger">Cancel this request</summary><form method="post" action="@url/status" class="card-body pt-0">@Html.AntiForgeryToken()
-            <input type="hidden" name="to" value="Cancelled" />
-            <label class="form-label" for="note">Reason</label><input id="note" name="note" class="form-control mb-1" maxlength="1000" required />
-            <button class="btn btn-danger">Cancel request</button></form></details>
-    }
-    else if (architect && next.Count > 0)
-    {
-        <div class="card"><h2 class="card-header h5">Move the request</h2><form method="post" action="@url/status" class="card-body">@Html.AntiForgeryToken()
-            <label class="form-label" for="to">New status</label><select id="to" name="to" class="form-select mb-1">@foreach (var s in next) { <option value="@s">@s.Label()</option> }</select>
-            <label class="form-label" for="note">Note (the customer can see it)</label><input id="note" name="note" class="form-control mb-1" maxlength="1000" />
-            <button class="btn btn-primary">Change status</button></form></div>
-    }
+</section>
+<section class="tab-pane" id="pane-payment" role="tabpanel" aria-labelledby="open-payment" tabindex="-1">
     <div class="card" id="fee" data-live><h2 class="card-header h5">Fee and challan</h2><div class="card-body">
         @if (activeChallan != null)
         {
@@ -135,6 +127,45 @@
                 <div class="small text-muted">Due @Show.Date(c.DueDate)</div></div>@Show.Badge(c.Status)</div>
         }
     </div></div>
+</section>
+<section class="tab-pane" id="pane-messages" role="tabpanel" aria-labelledby="open-messages" tabindex="-1">
+    <div class="card"><h2 class="card-header h5">Messages with the customer</h2><div class="card-body">
+        <partial name="_Messages" model="new MessagesModel(r, false)" />
+        @if (r.PortalAccountId == null || r.PaymentStatus != PaymentStatus.Paid) { <p class="small text-muted mt-1 mb-0">Messages open once payment is verified and the customer can use the portal.</p> }
+        else if (verifier)
+        {
+            <form method="post" action="@url/messages" enctype="multipart/form-data" class="mt-1">@Html.AntiForgeryToken()
+                <textarea name="body" class="form-control mb-50" rows="3" maxlength="4000" placeholder="Write to the customer" aria-label="Message" required></textarea>
+                <div class="filter-row"><input type="file" name="file" class="form-control" accept=".pdf,.jpg,.jpeg,.png" aria-label="Attachment" />
+                    <label class="form-check mb-0"><input type="checkbox" class="form-check-input" name="needsAnswer" value="true" /> Needs an answer</label>
+                    <button class="btn btn-primary">Send</button></div></form>
+        }
+    </div></div>
+
+</section>
+<section class="tab-pane" id="pane-drawings" role="tabpanel" aria-labelledby="open-drawings" tabindex="-1">
+    <div class="card"><h2 class="card-header h5">Drawings</h2><div class="card-body">
+        <partial name="_Drawings" model="new MessagesModel(r, false)" />
+        @if (architect && r.Status is RequestStatus.DrawingInProgress or RequestStatus.DrawingUploaded && architect)
+        {
+            <form method="post" action="@url/drawings" enctype="multipart/form-data" class="filter-row">@Html.AntiForgeryToken()
+                <input name="title" class="form-control" placeholder="Title, for example Ground floor plan" aria-label="Drawing title" maxlength="200" required />
+                <select name="discipline" class="form-select" aria-label="Discipline"><option value="Architecture">Architecture</option><option value="Structure">Structure</option><option value="Mep">MEP</option></select>
+                <input type="file" name="file" class="form-control" accept=".pdf,.dwg,.dxf,.jpg,.jpeg,.png" aria-label="Drawing file" required />
+                <label class="form-check mb-0"><input type="checkbox" class="form-check-input" name="share" value="true" /> Share with customer</label>
+                <button class="btn btn-primary">Upload</button></form>
+        }
+    </div></div>
+</section>
+@if (Model.Inspections != null)
+{
+<section class="tab-pane" id="pane-inspections" role="tabpanel" aria-labelledby="open-inspections" tabindex="-1">
+    <partial name="_InspectionStages" model="Model.Inspections" />
+</section>
+}
+@if (r.PortalAccount != null)
+{
+<section class="tab-pane" id="pane-access" role="tabpanel" aria-labelledby="open-access" tabindex="-1">
     @if (r.PortalAccount is { } a)
     {
         <div class="card"><div class="card-header"><h2 class="h5 mb-0">Customer portal</h2>@if (User.Is(StaffRole.ArchitectDepartment, StaffRole.DocumentVerificationOfficer, StaffRole.SystemAdministrator, StaffRole.DepartmentHead)) { <a href="/staff/customers/@a.Id">Account</a> }</div><div class="card-body">
@@ -152,11 +183,9 @@
             }
         </div></div>
     }
-    @if (r.Status != RequestStatus.Cancelled && r.Drawings.Any(d => d.SharedWithCustomer))
-    {
-        <div class="card"><h2 class="card-header h5">Site inspections</h2><div class="card-body"><p>Visits at each structural stage, and their releases.</p><a class="btn btn-outline-primary" href="@url/inspections">Open inspections</a></div></div>
-    }
+</section>
+}
+<section class="tab-pane" id="pane-history" role="tabpanel" aria-labelledby="open-history" tabindex="-1">
     <partial name="_Timeline" model="r" />
-    @if (r.Notes != null) { <div class="card"><h2 class="card-header h5">Internal notes</h2><div class="card-body chat-text">@r.Notes</div></div> }
-</div>
+</section>
 </div>

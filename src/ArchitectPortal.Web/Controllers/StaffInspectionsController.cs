@@ -53,11 +53,7 @@ public class StaffInspectionsController(IPortalDb db, InspectionService inspecti
     }
 
     [HttpGet("requests/{id:int}/inspections")]
-    public async Task<IActionResult> Stages(int id, CancellationToken ct)
-    {
-        var r = await db.Requests.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
-        return r == null ? NotFound() : View("InspectionStages", new StagesPage(r, await inspections.StagesAsync(id, ct), false, Today));
-    }
+    public IActionResult Stages(int id) => Redirect($"/staff/requests/{id}#t-inspections");
 
     [HttpPost("requests/{id:int}/inspections"), StaffOnly(StaffRole.ArchitectDepartment, StaffRole.StructuralEngineer, StaffRole.DepartmentHead)]
     public async Task<IActionResult> RequestVisit(int id, int stageId, DateOnly? date, VisitSlot slot, bool ready, string? note, List<IFormFile>? files, CancellationToken ct)
@@ -71,7 +67,7 @@ public class StaffInspectionsController(IPortalDb db, InspectionService inspecti
     {
         await inspections.SetAsideAsync(id, stageId, reason, ct);
         TempData["Success"] = "Stage marked as not needed for this plot.";
-        return Redirect($"/staff/requests/{id}/inspections");
+        return Redirect($"/staff/requests/{id}#t-inspections");
     }
 
     [HttpGet("inspections/{id:int}")]

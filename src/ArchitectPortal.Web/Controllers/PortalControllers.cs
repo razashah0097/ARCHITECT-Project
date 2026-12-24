@@ -132,7 +132,9 @@ public class PortalController(IPortalDb db, RequestService requests, CustomerAcc
     public async Task<IActionResult> Details(int id, CancellationToken ct)
     {
         var r = await RequestQueries.Full(db).FirstOrDefaultAsync(x => x.Id == id && x.PortalAccountId == User.Id(), ct);
-        return r == null ? NotFound() : View(new RequestPage(r, null, null));
+        if (r == null) return NotFound();
+        return View(new RequestPage(r, null, null, r.Status != RequestStatus.Cancelled && r.Drawings.Any(d => d.SharedWithCustomer)
+            ? new StagesPage(r, await inspections.StagesAsync(id, ct), true, clock.Today.ToString("yyyy-MM-dd")) : null));
     }
 
     [HttpPost("requests/{id:int}/documents/{documentId:int}/upload")]
@@ -171,11 +173,7 @@ public class PortalController(IPortalDb db, RequestService requests, CustomerAcc
     // ---- Site inspections ----
 
     [HttpGet("requests/{id:int}/inspections")]
-    public async Task<IActionResult> Inspections(int id, CancellationToken ct)
-    {
-        var r = await db.Requests.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id && x.PortalAccountId == User.Id(), ct);
-        return r == null ? NotFound() : View("InspectionStages", new StagesPage(r, await inspections.StagesAsync(id, ct), true, clock.Today.ToString("yyyy-MM-dd")));
-    }
+    public IActionResult Inspections(int id) => Redirect($"/portal/requests/{id}#t-inspections");
 
     [HttpPost("requests/{id:int}/inspections")]
     public async Task<IActionResult> RequestVisit(int id, int stageId, DateOnly? date, VisitSlot slot, bool ready, string? note, List<IFormFile>? files, CancellationToken ct)

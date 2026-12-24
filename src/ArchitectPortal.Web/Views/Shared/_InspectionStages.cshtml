@@ -1,19 +1,26 @@
 @model StagesPage
 @{
-    var r = Model.Request; ViewData["Title"] = "Site inspections"; var root = Model.Customer ? "/portal" : "/staff"; var url = $"{root}/requests/{r.Id}";
+    var r = Model.Request; var root = Model.Customer ? "/portal" : "/staff"; var url = $"{root}/requests/{r.Id}";
     var mayAsk = Model.Customer || User.Is(StaffRole.ArchitectDepartment, StaffRole.StructuralEngineer, StaffRole.DepartmentHead);
     var maySetAside = !Model.Customer && User.Is(StaffRole.StructuralEngineer, StaffRole.DepartmentHead);
+    var shown = Model.Stages.FirstOrDefault(s => !s.Cleared) ?? Model.Stages.LastOrDefault();
+    var n = 0;
 }
-<div data-request="@r.Id"></div>
-<div class="page-head"><div><h1 class="h4 mb-25">Site inspections</h1><div class="text-muted">@r.CustomerName, plot @r.PlotNo, block @r.Block, @r.ProjectName</div></div><a class="btn btn-outline-secondary" href="@url">Back to @r.RequestNo</a></div>
-<div class="alert alert-info">Requesting a visit is not an approval. Work goes past a stage only after it shows Released here. Each stage opens when the one before it is cleared.</div>
-<div class="stage-list" id="stages" data-live>
-@{ var n = 0; }
-@foreach (var s in Model.Stages)
-{
-    n++;
-    <section class="card @(s.Cleared ? "is-clear" : s.Latest?.Status == InspectionStatus.Hold ? "is-stopped" : s.Latest != null || s.Blocker == null ? "is-open" : "")"><div class="card-body">
-        <div class="stage-row"><div><h2 class="h5 mb-25">@n. @s.Stage.Name</h2><div class="text-muted">@s.Stage.Scope</div></div>
+<div class="alert alert-info">Requesting a visit is not an approval. Work goes past a stage only after it shows Released here.</div>
+<div class="card" id="stages" data-live><div class="stage-split">
+    <div class="nav stage-nav" role="tablist" aria-label="Stages">
+        @foreach (var s in Model.Stages)
+        {
+            n++;
+            <button type="button" class="nav-link @(s == shown ? "active" : "")" id="open-stage-@s.Stage.Id" role="tab" data-bs-toggle="tab" data-bs-target="#pane-stage-@s.Stage.Id" aria-controls="pane-stage-@s.Stage.Id" aria-selected="@(s == shown ? "true" : "false")">
+                <span>@n. @s.Stage.Name</span>@if (s.Latest != null) { @Show.Badge(s.Latest.Status) }</button>
+        }
+    </div>
+    <div class="tab-content">
+        @foreach (var s in Model.Stages)
+        {
+            <section class="tab-pane @(s == shown ? "active" : "")" id="pane-stage-@s.Stage.Id" role="tabpanel" aria-labelledby="open-stage-@s.Stage.Id" tabindex="-1">
+        <div class="stage-row"><div><h2 class="h5 mb-25">@s.Stage.Name</h2><div class="text-muted">@s.Stage.Scope</div></div>
             <div>@if (s.Latest != null) { @Show.Badge(s.Latest.Status) }</div></div>
         @if (s.Latest?.Status == InspectionStatus.Hold) { <p class="text-danger mt-1 mb-0"><strong>Stop the affected work.</strong> Do not cover it until the finding is resolved.</p> }
         @if (s.Latest is { Status: InspectionStatus.NotRequired } skip) { <p class="mt-1 mb-0">Not needed for this plot: @skip.Reason (@skip.DecidedBy)</p> }
@@ -39,6 +46,7 @@
             <details class="mt-1"><summary class="small">Not needed for this plot</summary><form method="post" action="@url/inspections/not-required" class="filter-row mt-50">@Html.AntiForgeryToken()<input type="hidden" name="stageId" value="@s.Stage.Id" />
                 <input name="reason" class="form-control" maxlength="1000" placeholder="Why? The customer can see this" aria-label="Reason" required /><button class="btn btn-outline-secondary">Mark as not needed</button></form></details>
         }
-    </div></section>
-}
-</div>
+            </section>
+        }
+    </div>
+</div></div>

@@ -81,6 +81,10 @@ The pages use the department's Vuexy theme (HTML, Bootstrap 5.1 edition, `vertic
 - A decision is final. A new visit needs a note and a photo of the correction. Customers see findings only after the decision.
 - Not included: response-time targets, automatic escalation, client signatures, and customer satisfaction. The proposal leaves targets until after a pilot.
 
+## Page layout
+
+Long pages are one page with tabs: the request page, a site visit and the sign-up form. Pass a list of `TabItem` to `_Tabs` and give each section the id `pane-` plus the tab's id. A refresh or a saved form returns to the same tab, and `#t-documents` at the end of an address opens that tab.
+
 ## Tests
 
     dotnet test
