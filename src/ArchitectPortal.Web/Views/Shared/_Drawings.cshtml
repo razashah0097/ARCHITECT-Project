@@ -1,0 +1,19 @@
+@model MessagesModel
+@{ var list = Model.Request.Drawings.Where(d => !Model.Customer || d.SharedWithCustomer).ToList(); }
+<div id="drawings" data-live>
+    @if (list.Count == 0) { <p class="text-muted">No drawings yet.</p> }
+    else
+    {
+        <ul class="list-group list-group-flush mb-1">
+            @foreach (var d in list)
+            {
+                var old = list.Any(x => x.Title == d.Title && x.Version > d.Version);
+                <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                    <div><strong>@d.Title</strong>, version @d.Version <span class="badge rounded-pill badge-light-@(old ? "secondary" : "success")">@(old ? "Superseded" : "Current")</span>
+                        <div class="small text-muted">@(d.Discipline == Discipline.Mep ? "MEP" : d.Discipline.Label()), issued @Show.Time(d.File!.UploadedUtc), @Show.Size(d.File.SizeBytes)@(Model.Customer ? "" : d.SharedWithCustomer ? ", shared with customer" : ", internal")</div></div>
+                    <partial name="_FileLinks" model="d.File" />
+                </li>
+            }
+        </ul>
+    }
+</div>

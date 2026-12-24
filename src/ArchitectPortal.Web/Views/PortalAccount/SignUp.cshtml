@@ -1,0 +1,25 @@
+@model CustomerForm
+@{ Layout = "_AuthLayout"; ViewData["Title"] = "Owner sign up"; ViewData["Width"] = "auth-wide"; ViewData["SignUp"] = true; var mb = Show.Options.MaxDocumentBytes / 1024 / 1024; }
+<h1 class="h4">Owner sign up</h1><p class="text-muted">The department checks your details against the plot record before the account opens.</p>
+@if (!ViewData.ModelState.IsValid) { <div class="alert alert-warning">Please attach your files again. The browser does not keep them.</div> }
+<form method="post" action="/portal/sign-up" enctype="multipart/form-data" class="row g-1">@Html.AntiForgeryToken()
+    <div class="col-12"><h2 class="h5 mb-0">Your plot</h2></div>
+    <div class="col-md-4"><label class="form-label" for="s-reg">Registration no.</label><input id="s-reg" name="RegistrationNo" value="@Model.RegistrationNo" class="form-control" maxlength="50" required /></div>
+    <div class="col-6 col-md-4"><label class="form-label" for="s-plot">Plot number</label><input id="s-plot" name="PlotNo" value="@Model.PlotNo" class="form-control" maxlength="50" required /></div>
+    <div class="col-6 col-md-4"><label class="form-label" for="s-block">Block</label><input id="s-block" name="Block" value="@Model.Block" class="form-control" maxlength="50" required /></div>
+    <div class="col-12 mt-2"><h2 class="h5 mb-0">About you</h2></div>
+    <div class="col-md-6"><label class="form-label" for="s-name">Full name</label><input id="s-name" name="FullName" value="@Model.FullName" class="form-control" maxlength="200" autocomplete="name" required /></div>
+    <div class="col-md-6"><label class="form-label" for="s-cnic">CNIC</label><input id="s-cnic" name="Cnic" value="@Model.Cnic" class="form-control" placeholder="00000-0000000-0" inputmode="numeric" maxlength="20" required /></div>
+    <div class="col-md-6"><label class="form-label" for="s-mob">Mobile number</label><input id="s-mob" name="MobileNo" value="@Model.MobileNo" class="form-control" inputmode="tel" maxlength="20" placeholder="03XXXXXXXXX" required /></div>
+    <partial name="_ContactFields" model="Model" />
+    <div class="col-12 mt-2"><h2 class="h5 mb-0">Files</h2><div class="form-text">PDF, JPG or PNG, up to @mb MB each.</div></div>
+    <div class="col-md-4"><label class="form-label" for="s-fcnic">CNIC copy</label><input id="s-fcnic" name="cnicCopy" type="file" class="form-control" accept=".pdf,.jpg,.jpeg,.png" required /></div>
+    <div class="col-md-4"><label class="form-label" for="s-fnoc">NOC (construction or building)</label><input id="s-fnoc" name="noc" type="file" class="form-control" accept=".pdf,.jpg,.jpeg,.png" required /></div>
+    <div class="col-md-4"><label class="form-label" for="s-fphoto">Your photo (optional)</label><input id="s-fphoto" name="photo" type="file" class="form-control" accept=".jpg,.jpeg,.png" /></div>
+    <div class="col-12 mt-2"><h2 class="h5 mb-0">Sign-in details</h2></div>
+    <div class="col-md-4"><label class="form-label" for="s-user">User name</label><input id="s-user" name="UserName" value="@Model.UserName" class="form-control" minlength="3" maxlength="50" pattern="[A-Za-z0-9._\-]+" title="Letters, numbers, dots, dashes and underscores" autocomplete="username" required /></div>
+    <div class="col-md-4"><label class="form-label" for="s-pw">Password</label><input id="s-pw" name="Password" type="password" class="form-control" minlength="10" maxlength="200" autocomplete="new-password" required /><div class="form-text">At least 10 characters, with letters and numbers.</div></div>
+    <div class="col-md-4"><label class="form-label" for="s-pw2">Password again</label><input id="s-pw2" name="ConfirmPassword" type="password" class="form-control" minlength="10" maxlength="200" autocomplete="new-password" required /></div>
+    <div class="col-12 mt-2"><button class="btn btn-primary w-100">Sign up</button></div>
+</form>
+@section Below { Already have an account? <a href="/portal/login">Sign in</a> }

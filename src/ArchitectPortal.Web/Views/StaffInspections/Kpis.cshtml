@@ -1,0 +1,22 @@
+@model KpiPage
+@{
+    ViewData["Title"] = "Inspection performance"; var k = Model.Kpis;
+    string Num(double? v, string unit) => v is { } x ? $"{x:0.#} {unit}" : "No data yet";
+    string Share(int part, int all) => all == 0 ? "No data yet" : $"{100.0 * part / all:0}%";
+    var tiles = new (string Label, string Value, string Note)[]
+    {
+        ("Average time to arrange a visit", Num(k.HoursToSchedule, "hours"), $"{k.Requested} visits requested"),
+        ("Released on the first visit", Share(k.FirstVisitsReleased, k.FirstVisits), $"{k.FirstVisitsReleased} of {k.FirstVisits} first visits"),
+        ("Average time to close a finding", Num(k.DaysToClose, "days"), $"{k.Closed} stages closed after a finding")
+    };
+}
+<div class="page-head"><h1 class="h4">Inspection performance</h1><a class="btn btn-outline-secondary" href="/staff/inspections">Back</a></div>
+<div class="card"><form class="card-body filter-row align-items-end"><div><label class="form-label" for="from">From</label><input id="from" name="from" type="date" class="form-control" value="@Model.From.ToString("yyyy-MM-dd")" /></div>
+    <div><label class="form-label" for="to">To</label><input id="to" name="to" type="date" class="form-control" value="@Model.To.ToString("yyyy-MM-dd")" /></div><button class="btn btn-outline-primary">Show</button></form></div>
+<div class="row">@foreach (var t in tiles) { <div class="col-md-4"><div class="card h-100"><div class="card-body"><div class="text-muted">@t.Label</div><div class="stat-value">@t.Value</div><div class="small text-muted">@t.Note</div></div></div></div> }</div>
+<div class="row">@foreach (var (title, rows) in new[] { ("Repeat visits by stage", k.ByStage), ("Repeat visits by society", k.ByProject) })
+{
+    <div class="col-lg-6"><div class="card h-100"><h2 class="card-header h5">@title</h2><div class="table-responsive"><table class="table mb-0"><thead><tr><th>Name</th><th class="text-end">Visits decided</th><th class="text-end">Repeat visits</th><th class="text-end">Rate</th></tr></thead><tbody>
+        @foreach (var x in rows) { <tr><td>@x.Name</td><td class="text-end">@x.Visits</td><td class="text-end">@x.Repeats</td><td class="text-end">@Share(x.Repeats, x.Visits)</td></tr> }
+        @if (rows.Count == 0) { <tr><td colspan="4" class="text-muted">No data yet.</td></tr> }</tbody></table></div></div></div>
+}</div>

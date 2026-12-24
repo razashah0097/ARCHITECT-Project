@@ -1,0 +1,13 @@
+@model ArchRequest
+<div class="field-grid">
+    <label>Nature of construction<input name="NatureOfConstruction" value="@Model?.NatureOfConstruction" class="form-control" maxlength="200" /></label>
+    <label>Design process<select name="DesignProcess" class="form-select">
+        <option value="InHouse">In-house</option><option value="OutOfHouse" selected="@(Model?.DesignProcess == DesignProcess.OutOfHouse)">Out-of-house</option></select></label>
+    <label>Design type<select name="DesignType" class="form-select">@foreach (var t in Enum.GetValues<DesignType>()) { <option value="@t" selected="@(t == Model?.DesignType)">@t.Label()</option> }</select></label>
+    <label>Urgency<select name="Urgency" class="form-select">@foreach (var u in Enum.GetValues<Urgency>()) { <option value="@u" selected="@(u == Model?.Urgency)">@u.Label()</option> }</select></label>
+    <label>Architect<input name="ArchitectName" value="@Model?.ArchitectName" class="form-control" maxlength="200" /></label>
+    <label>Architect contact<input name="ArchitectContact" value="@Model?.ArchitectContact" class="form-control" maxlength="200" /></label>
+    <label>Structural engineer<input name="EngineerName" value="@Model?.EngineerName" class="form-control" maxlength="200" /></label>
+    <label>Engineering firm<input name="EngineerFirm" value="@Model?.EngineerFirm" class="form-control" maxlength="200" /></label>
+    <label>Optional features<input name="OptionalFeatures" value="@Model?.OptionalFeatures" class="form-control" maxlength="200" /></label>
+</div>

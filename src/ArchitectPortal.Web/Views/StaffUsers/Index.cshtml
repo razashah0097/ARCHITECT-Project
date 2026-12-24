@@ -1,0 +1,10 @@
+@model List<StaffUser>
+@{ ViewData["Title"] = "Users"; }
+<div class="page-head"><h1 class="h4">Users</h1><a class="btn btn-primary" href="/staff/users/new"><i data-feather="plus"></i> New user</a></div>
+<div class="card"><div class="table-responsive"><table class="table mb-0"><thead><tr><th>Name</th><th>User name</th><th>Role</th><th>Status</th></tr></thead><tbody>
+    @foreach (var u in Model)
+    {
+        <tr><td><a href="/staff/users/@u.Id"><strong>@u.FullName</strong></a></td><td>@u.UserName</td><td>@u.Role.Label()</td>
+            <td><span class="badge rounded-pill badge-light-@(u.Active ? "success" : "secondary")">@(u.Active ? "Active" : "Inactive")</span></td></tr>
+    }
+</tbody></table></div></div>

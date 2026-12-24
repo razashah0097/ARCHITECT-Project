@@ -1,0 +1,9 @@
+@model IEnumerable<CustomerFile>
+<ul class="list-group list-group-flush">
+    @foreach (var f in Model)
+    {
+        <li class="list-group-item d-flex justify-content-between align-items-center"><div><strong>@(f.Kind switch { CustomerFileKind.Cnic => "CNIC copy", CustomerFileKind.Noc => "NOC", _ => "Photo" })</strong><div class="small text-muted">@f.OriginalName, @Show.Time(f.UploadedUtc)</div></div>
+            <span class="file-links"><a href="/staff/customers/files/@f.Id?view=true" target="_blank" rel="noopener" title="View" aria-label="View @f.OriginalName"><i data-feather="eye"></i></a> <a href="/staff/customers/files/@f.Id" title="Download" aria-label="Download @f.OriginalName"><i data-feather="download"></i></a></span></li>
+    }
+    @if (!Model.Any()) { <li class="list-group-item text-muted">No files.</li> }
+</ul>

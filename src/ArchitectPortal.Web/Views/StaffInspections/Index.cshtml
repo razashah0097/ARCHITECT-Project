@@ -1,0 +1,29 @@
+@model InspectionListPage
+@{
+    ViewData["Title"] = "Site inspections";
+    var tiles = new (string Label, int Value, string Icon, string Url)[]
+    {
+        ("Plots with issued drawings", Model.Plots, "map-pin", "/staff/requests"), ("Pending visits", Model.Pending, "calendar", "/staff/inspections?Status=Requested"),
+        ("On hold", Model.OnHold, "alert-octagon", "/staff/inspections?Status=Hold&Unresolved=true"), ("Released this month", Model.ReleasedThisMonth, "check-circle", "/staff/inspections?Status=Released")
+    };
+}
+<div class="page-head"><h1 class="h4">Site inspections</h1><a class="btn btn-outline-primary" href="/staff/inspections/kpis"><i data-feather="bar-chart-2"></i> Performance</a></div>
+<div class="row">@foreach (var t in tiles)
+{
+    <div class="col-6 col-xl-3"><a class="card stat-card h-100" href="@t.Url"><div class="card-body"><span class="stat-icon"><i data-feather="@t.Icon"></i></span><div><div class="stat-value">@t.Value</div><div class="text-muted">@t.Label</div></div></div></a></div>
+}</div>
+<div class="card"><form class="card-body filter-row">
+    <input name="Q" value="@Model.Filter.Q" class="form-control" placeholder="Inspection, request, plot or customer" aria-label="Search" />
+    <select name="Status" class="form-select" aria-label="Status"><option value="">Any status</option>@foreach (var s in Enum.GetValues<InspectionStatus>().Where(s => s != InspectionStatus.NotRequired)) { <option value="@s" selected="@(s == Model.Filter.Status)">@(s == InspectionStatus.Hold ? "On hold" : s == InspectionStatus.Reinspection ? "Re-inspection" : s.Label())</option> }</select>
+    <select name="Project" class="form-select" aria-label="Society"><option value="">Any society</option>@foreach (var p in Model.Projects) { <option value="@p" selected="@(p == Model.Filter.Project)">@p</option> }</select>
+    @if (User.Is(StaffRole.StructuralEngineer)) { <label class="form-check mb-0"><input type="checkbox" class="form-check-input" name="Mine" value="true" checked="@Model.Filter.Mine" /> My visits</label> }
+    <button class="btn btn-outline-primary">Filter</button></form>
+    <div class="table-responsive"><table class="table table-hover mb-0"><thead><tr><th>Inspection</th><th>Customer and plot</th><th>Stage</th><th>Visit</th><th>Status</th><th>Next action</th></tr></thead><tbody>
+    @foreach (var i in Model.List.Items)
+    {
+        <tr><td><a href="/staff/inspections/@i.Id"><strong>@i.InspectionNo</strong></a><div class="small text-muted">@Show.Time(i.RequestedUtc)</div></td><td>@i.Request!.CustomerName<div class="small text-muted">Plot @i.Request.PlotNo, block @i.Request.Block, @i.Request.ProjectName</div></td>
+            <td>@i.Stage!.Name<div class="small text-muted">Visit @i.VisitNo</div></td><td>@Show.Date(i.ScheduledDate ?? i.PreferredDate)<div class="small text-muted">@(i.Engineer?.FullName ?? "")</div></td><td>@Show.Badge(i.Status)</td>
+            <td>@(Model.Followed.Contains(i.Id) ? "Settled on a later visit" : i.Status switch { InspectionStatus.Requested => "Assign an engineer", InspectionStatus.Scheduled => "Inspect and decide", InspectionStatus.Hold => "Correct and recheck", InspectionStatus.Reinspection => "Correct and request a visit", InspectionStatus.Released => "View report", _ => "–" })</td></tr>
+    }
+    @if (Model.List.Items.Count == 0) { <tr><td colspan="6" class="text-muted py-2">No inspections match. Customers request visits from their portal once a drawing is issued.</td></tr> }
+    </tbody></table></div><partial name="_Pager" model="new PagerModel(Model.List.Page, Model.List.Pages, Model.List.Total)" /></div>

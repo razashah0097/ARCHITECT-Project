@@ -1,0 +1,23 @@
+@model ArchRequest
+@{
+    string[] steps = ["Request", "Payment", "Documents", "Drawing", "Completed"];
+    var current = Model.Status switch
+    {
+        RequestStatus.RequestGenerated or RequestStatus.AwaitingPayment => 1,
+        RequestStatus.PaymentVerified or RequestStatus.AwaitingCustomer or RequestStatus.UnderReview => 2,
+        RequestStatus.DrawingInProgress or RequestStatus.DrawingUploaded => 3,
+        _ => steps.Length
+    };
+}
+<div id="steps" data-live>
+    @if (Model.Status != RequestStatus.Cancelled)
+    {
+        <ol class="steps card">
+            @for (var i = 0; i < steps.Length; i++)
+            {
+                <li class="@(i < current ? "done" : i == current ? "now" : "")" aria-current="@(i == current ? "step" : null)">
+                    <span class="step-dot">@if (i < current) { <i data-feather="check"></i> } else { @(i + 1) }</span><span>@steps[i]</span></li>
+            }
+        </ol>
+    }
+</div>

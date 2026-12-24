@@ -1,0 +1,14 @@
+@model InspectionPage
+@{ var i = Model.Inspection; var root = Model.Customer ? "/portal" : "/staff"; var photos = i.Files.Where(f => f.Category == FileCategory.InspectionPhoto).ToList(); }
+<dl class="info-grid">
+    <div><dt>Decision</dt><dd>@Show.Badge(i.Status)</dd></div><div><dt>Decided by</dt><dd>@i.DecidedBy, @Show.Time(i.DecidedUtc)</dd></div>
+    <div><dt>Inspected on</dt><dd>@Show.Date(i.InspectedOn)</dd></div><div><dt>Engineer</dt><dd>@(i.Engineer?.FullName ?? "–")</dd></div>
+    <div><dt>Drawing used</dt><dd>@(i.Drawing is { } d ? $"{d.Title}, version {d.Version}" : "–")</dd></div>
+    @if (i.ResponsibleParty != null) { <div><dt>To be corrected by</dt><dd>@i.ResponsibleParty@(i.CorrectionDue is { } due ? ", before " + Show.Date(due) : "")</dd></div> }
+</dl>
+@if (i.Observations != null) { <h2 class="h5 mt-2">Observations</h2><p class="chat-text">@i.Observations</p> }
+<h2 class="h5 mt-2">Checklist</h2>
+<div class="table-responsive"><table class="table"><thead><tr><th>Check</th><th>Result</th><th>Remark</th></tr></thead><tbody>
+    @foreach (var c in i.Checks) { <tr><td>@c.Text</td><td>@Show.Badge(c.Result)</td><td>@c.Remark</td></tr> }
+</tbody></table></div>
+<h2 class="h5 mt-2">Site photos</h2><partial name="_InspectionFiles" model="(photos, root)" />

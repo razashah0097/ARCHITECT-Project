@@ -1,0 +1,16 @@
+@model ArchRequest
+<div class="card" id="plot" data-live>
+    <div class="card-header"><h2 class="h5 mb-0">Plot information</h2></div>
+    <div class="card-body"><dl class="info-grid">
+        <div><dt>Customer</dt><dd>@Model.CustomerName</dd></div>
+        <div><dt>CNIC</dt><dd>@PlotIdentity.FormatCnic(Model.Cnic)</dd></div>
+        <div><dt>Contact</dt><dd>@(Model.ContactNo ?? "Not on record")</dd></div>
+        <div><dt>Project</dt><dd>@Model.ProjectName</dd></div>
+        <div><dt>Block</dt><dd>@Model.Block</dd></div>
+        <div><dt>Plot no.</dt><dd>@Model.PlotNo</dd></div>
+        <div><dt>Plot category</dt><dd>@(Model.PlotCategory ?? "–")</dd></div>
+        <div><dt>Plot size</dt><dd>@Model.PlotSize</dd></div>
+        <div><dt>Total area</dt><dd>@Show.Area(Model.PlotAreaSqft)</dd></div>
+        @if (Model.CoveredAreaSqft is { } a) { <div><dt>Covered area</dt><dd>@Show.Area(a)</dd></div> }
+    </dl></div>
+</div>

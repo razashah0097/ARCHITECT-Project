@@ -1,0 +1,15 @@
+@model PagerModel
+@{
+    string Url(int page) => "?" + string.Join("&", Context.Request.Query.Where(q => !q.Key.Equals("page", StringComparison.OrdinalIgnoreCase))
+        .SelectMany(q => q.Value.Select(v => $"{Uri.EscapeDataString(q.Key)}={Uri.EscapeDataString(v ?? "")}")).Append($"page={page}"));
+}
+<div class="card-footer d-flex justify-content-between align-items-center">
+    <span class="text-muted small">@Model.Total in total@(Model.Pages > 1 ? $", page {Model.Page} of {Model.Pages}" : "")</span>
+    @if (Model.Pages > 1)
+    {
+        <nav aria-label="Pages" class="btn-group">
+            @if (Model.Page > 1) { <a class="btn btn-sm btn-outline-secondary" href="@Url(Model.Page - 1)">Previous</a> }
+            @if (Model.Page < Model.Pages) { <a class="btn btn-sm btn-outline-secondary" href="@Url(Model.Page + 1)">Next</a> }
+        </nav>
+    }
+</div>

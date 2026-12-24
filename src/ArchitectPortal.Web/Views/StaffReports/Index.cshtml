@@ -1,0 +1,11 @@
+@model ReportPage
+@{ ViewData["Title"] = "Reports"; var (f, t) = (Model.From.ToString("yyyy-MM-dd"), Model.To.ToString("yyyy-MM-dd")); }
+<div class="page-head"><h1 class="h4">Reports</h1><a class="btn btn-outline-primary" href="/staff/reports/requests.csv?from=@f&to=@t"><i data-feather="download"></i> Download requests (CSV)</a></div>
+<div class="card"><form class="card-body filter-row align-items-end">
+        <div><label class="form-label" for="f">From</label><input id="f" type="date" name="from" value="@f" class="form-control" /></div>
+        <div><label class="form-label" for="t">To</label><input id="t" type="date" name="to" value="@t" class="form-control" /></div><button class="btn btn-outline-primary">Show</button></form>
+    <div class="table-responsive"><table class="table mb-0"><thead><tr><th>Project</th><th class="text-end">Requests created</th><th class="text-end">of these, paid</th><th class="text-end">of these, completed</th><th class="text-end">Fees deposited</th></tr></thead>
+        <tbody>@foreach (var r in Model.Rows) { <tr><td>@r.Project</td><td class="text-end">@r.Requests</td><td class="text-end">@r.Paid</td><td class="text-end">@r.Completed</td><td class="text-end">@Show.Money(r.Collected)</td></tr> }
+            @if (Model.Rows.Count == 0) { <tr><td colspan="5" class="text-muted py-2">Nothing in these dates.</td></tr> }</tbody>
+        <tfoot><tr><th>Total</th><th class="text-end">@Model.Rows.Sum(r => r.Requests)</th><th class="text-end">@Model.Rows.Sum(r => r.Paid)</th><th class="text-end">@Model.Rows.Sum(r => r.Completed)</th><th class="text-end">@Show.Money(Model.Rows.Sum(r => r.Collected))</th></tr></tfoot></table></div>
+    <div class="card-footer small text-muted">Requests are counted by creation date and fees by deposit date.</div></div>

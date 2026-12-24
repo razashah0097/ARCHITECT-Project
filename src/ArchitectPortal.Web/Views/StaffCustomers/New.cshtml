@@ -1,0 +1,27 @@
+@model NewAccountPage
+@{ ViewData["Title"] = "Create a customer account"; }
+<h1 class="h4 mb-2">Create a customer account</h1>
+@if (Model.Error != null) { <div class="alert alert-danger" role="alert">@Model.Error</div> }
+<div class="card"><h2 class="card-header h5">Find the plot</h2><form action="/staff/customers/new" class="card-body filter-row align-items-end">
+    <div><label class="form-label" for="pn">Plot number</label><input id="pn" name="plotNo" value="@Model.PlotNo" class="form-control" /></div>
+    <div><label class="form-label" for="bl">Block (optional)</label><input id="bl" name="block" value="@Model.Block" class="form-control" /></div>
+    <div><label class="form-label" for="cn">or CNIC</label><input id="cn" name="cnic" value="@Model.Cnic" class="form-control" /></div><button class="btn btn-primary">Find</button></form></div>
+@if (Model.Plots is { Count: 0 }) { <div class="alert alert-warning">No plot matches. Check the plot number and block.</div> }
+@foreach (var p in Model.Plots ?? [])
+{
+    var f = p.PlotRef == Model.PlotRef ? Model.Form : new CustomerForm { MobileNo = p.ContactNo };
+    <div class="card"><div class="card-body"><h2 class="h5">@p.CustomerName</h2><p class="text-muted">CNIC @PlotIdentity.FormatCnic(p.Cnic), plot @p.PlotNo, block @p.Block, @p.ProjectName</p>
+        @if (Model.Existing.TryGetValue(p.PlotRef, out var id)) { <div class="alert alert-info">This customer already has an account for this plot.</div><a class="btn btn-outline-primary" href="/staff/customers/@id">Open it</a> }
+        else
+        {
+            <form method="post" action="/staff/customers/new" autocomplete="off">@Html.AntiForgeryToken()
+                <input type="hidden" name="plotRef" value="@p.PlotRef" /><input type="hidden" name="PlotNo" value="@Model.PlotNo" /><input type="hidden" name="Block" value="@Model.Block" /><input type="hidden" name="Cnic" value="@Model.Cnic" />
+                <div class="field-grid">
+                    <label>User name<input name="UserName" value="@f.UserName" class="form-control" minlength="3" maxlength="50" required /></label>
+                    <label>Temporary password<input name="Password" type="password" class="form-control" minlength="10" maxlength="200" autocomplete="new-password" required /></label>
+                    <label>Mobile number<input name="MobileNo" value="@f.MobileNo" class="form-control" maxlength="20" required /></label>
+                    <label>Registration no. (optional)<input name="RegistrationNo" value="@f.RegistrationNo" class="form-control" maxlength="50" /></label></div>
+                <p class="form-text">The password needs at least 10 characters, with letters and numbers. The customer adds other contact details in their profile.</p>
+                <button class="btn btn-primary">Create account</button></form>
+        }</div></div>
+}

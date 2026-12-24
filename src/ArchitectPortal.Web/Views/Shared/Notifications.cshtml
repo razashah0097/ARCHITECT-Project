@@ -1,0 +1,16 @@
+@model NotificationPage
+@{ ViewData["Title"] = "Notifications"; var root = Model.Customer ? "/portal" : "/staff"; }
+<div class="page-head"><h1 class="h4">Notifications</h1>
+    @if (Model.Items.Any(n => n.ReadUtc == null)) { <form method="post" action="@root/notifications/read">@Html.AntiForgeryToken()<button class="btn btn-outline-primary">Mark all as read</button></form> }
+</div>
+<div class="card" id="notifications" data-live><ul class="list-group list-group-flush">
+    @if (Model.Items.Count == 0) { <li class="list-group-item text-muted py-2">Nothing yet.</li> }
+    @foreach (var n in Model.Items)
+    {
+        <li class="list-group-item @(n.ReadUtc == null ? "unread" : "")">
+            <a class="stretched-link text-reset text-decoration-none" href="@root@(n.Link ?? $"/requests/{n.RequestId}")"><strong>@n.Title</strong></a>
+            @if (n.Body != null) { <div>@n.Body</div> }
+            <div class="small text-muted">@Show.Time(n.CreatedUtc)</div>
+        </li>
+    }
+</ul></div>

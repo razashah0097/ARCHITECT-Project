@@ -1,0 +1,37 @@
+@model DashboardData
+@{
+    ViewData["Title"] = "Dashboard";
+    var max = Math.Max(1, Model.ByStatus.Values.DefaultIfEmpty(0).Max());
+    var tiles = new (string Label, string Value, string Icon, string Url)[]
+    {
+        ("Open requests", Model.OpenRequests.ToString(), "file-text", "/staff/requests"),
+        ("Awaiting payment", Model.AwaitingPayment.ToString(), "credit-card", "/staff/requests?Status=AwaitingPayment"),
+        ("Documents to verify", Model.DocumentsToVerify.ToString(), "search", "/staff/requests?ToVerify=true"),
+        ("Waiting on customer", Model.WaitingOnCustomer.ToString(), "message-circle", "/staff/requests?Status=AwaitingCustomer")
+    };
+}
+<div class="page-head"><h1 class="h4">Dashboard</h1>
+    @if (User.Is(StaffRole.ArchitectDepartment)) { <a class="btn btn-primary" href="/staff/requests/new"><i data-feather="plus"></i> New request</a> }
+</div>
+<div class="row">
+    @foreach (var t in tiles)
+    {
+        <div class="col-6 col-xl-3"><a class="card stat-card h-100" href="@t.Url"><div class="card-body">
+            <span class="stat-icon"><i data-feather="@t.Icon"></i></span>
+            <div><div class="stat-value">@t.Value</div><div class="text-muted">@t.Label</div></div></div></a></div>
+    }
+</div>
+<div class="row">
+    <div class="col-lg-8"><div class="card h-100"><h2 class="card-header h5">Requests by status</h2><div class="card-body">
+        <table class="bars"><thead class="visually-hidden"><tr><th>Status</th><th>Share</th><th>Requests</th></tr></thead><tbody>
+            @foreach (var s in Enum.GetValues<RequestStatus>())
+            {
+                var n = Model.ByStatus.GetValueOrDefault(s);
+                <tr title="@s.Label(): @n"><th scope="row"><a href="/staff/requests?Status=@s">@s.Label()</a></th>
+                    <td><span class="bar" style="width:@((n * 100.0 / max).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))%"></span></td><td>@n</td></tr>
+            }
+        </tbody></table></div></div></div>
+    <div class="col-lg-4"><div class="card h-100"><h2 class="card-header h5">Fees</h2><div class="card-body">
+        <div class="text-muted">Deposited this month</div><div class="stat-value mb-1">@Show.Money(Model.CollectedThisMonth)</div>
+        <div class="text-muted">On open challans</div><div class="stat-value">@Show.Money(Model.Outstanding)</div></div></div></div>
+</div>

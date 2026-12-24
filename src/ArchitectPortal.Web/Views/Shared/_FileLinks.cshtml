@@ -1,0 +1,6 @@
+@model StoredFile
+@{ var url = $"{(Context.Request.Path.StartsWithSegments("/staff") ? "/staff" : "/portal")}/files/{Model.Id}"; }
+<span class="file-links">
+    @if (Uploads.CanView(Model)) { <a href="@url?view=true" target="_blank" rel="noopener" aria-label="View @Model.OriginalName" title="View"><i data-feather="eye"></i></a> }
+    <a href="@url" aria-label="Download @Model.OriginalName" title="Download"><i data-feather="download"></i></a>
+</span>

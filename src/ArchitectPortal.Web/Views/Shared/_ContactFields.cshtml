@@ -1,0 +1,11 @@
+@model CustomerForm
+@{ var must = ViewData["SignUp"] is true; var width = must ? "col-md-6" : "col-md-4"; }
+<div class="@width"><label class="form-label" for="f-guardian">S/o, W/o, F/o</label><input id="f-guardian" name="GuardianName" value="@Model.GuardianName" class="form-control" maxlength="200" required="@must" /></div>
+<div class="@width"><label class="form-label" for="f-phone">Phone number (optional)</label><input id="f-phone" name="PhoneNo" value="@Model.PhoneNo" class="form-control" inputmode="tel" maxlength="20" placeholder="0XXXXXXXXXX" /></div>
+<div class="@width"><label class="form-label" for="f-email">Email (optional)</label><input id="f-email" name="Email" type="email" value="@Model.Email" class="form-control" maxlength="200" autocomplete="email" /></div>
+<div class="col-md-4"><label class="form-label" for="f-gender">Gender (optional)</label><select id="f-gender" name="Gender" class="form-select"><option value="">Choose</option>@foreach (var g in Enum.GetValues<Gender>()) { <option value="@g" selected="@(g == Model.Gender)">@g.Label()</option> }</select></div>
+<div class="col-md-4"><label class="form-label" for="f-country">Country</label><input id="f-country" name="Country" value="@Model.Country" class="form-control" maxlength="200" autocomplete="country-name" /></div>
+<div class="col-md-4"><label class="form-label" for="f-city">City</label><input id="f-city" name="City" value="@Model.City" class="form-control" maxlength="200" required="@must" /></div>
+<div class="col-md-6"><label class="form-label" for="f-temp">Temporary address (optional)</label><textarea id="f-temp" name="TemporaryAddress" class="form-control" rows="3" maxlength="500">@Model.TemporaryAddress</textarea>
+    <button type="button" class="btn btn-sm btn-flat-primary px-0" data-copy-from="f-temp" data-copy-to="f-perm">Use as permanent address</button></div>
+<div class="col-md-6"><label class="form-label" for="f-perm">Permanent address</label><textarea id="f-perm" name="PermanentAddress" class="form-control" rows="3" maxlength="500" required="@must">@Model.PermanentAddress</textarea></div>

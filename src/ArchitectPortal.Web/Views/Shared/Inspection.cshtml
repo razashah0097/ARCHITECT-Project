@@ -1,0 +1,61 @@
+@model InspectionPage
+@{
+    var i = Model.Inspection; var r = i.Request!; ViewData["Title"] = i.InspectionNo; var root = Model.Customer ? "/portal" : "/staff"; var url = $"{root}/inspections/{i.Id}";
+    var arrange = !Model.Customer && i.IsOpen && User.Is(StaffRole.StructuralEngineer, StaffRole.DepartmentHead, StaffRole.ArchitectDepartment);
+    var evidence = i.Files.Where(f => f.Category == FileCategory.InspectionEvidence).ToList();
+    var photos = i.Files.Where(f => f.Category == FileCategory.InspectionPhoto).ToList();
+}
+<div data-request="@r.Id"></div>
+<div class="page-head" id="head" data-live><div><h1 class="h4 mb-25">@i.Stage!.Name, visit @i.VisitNo</h1><div class="text-muted">@i.InspectionNo, @r.CustomerName, plot @r.PlotNo, block @r.Block, @r.ProjectName</div></div>
+    <div class="d-flex gap-50 align-items-center">@Show.Badge(i.Status) <a class="btn btn-outline-secondary" href="@root/requests/@r.Id/inspections">All stages</a>
+        @if (i.HasDecision) { <a class="btn btn-primary" href="@url/report">Report</a> }</div></div>
+@if (Model.Next is { } later) { <div class="alert alert-info">A later visit decided this stage: <a href="@root/inspections/@later.Id">@later.InspectionNo</a> @Show.Badge(later.Status)</div> }
+else if (i.Status == InspectionStatus.Hold) { <div class="alert alert-danger"><strong>Stop the affected work.</strong> Do not continue or cover it until the finding is resolved and a new visit releases the stage.</div> }
+@if (Model.Customer && i.IsOpen) { <div class="alert alert-info">This stage is not approved yet. Keep the work uncovered until it is released in writing here.</div> }
+<div class="card" id="visit" data-live><h2 class="card-header h5">Visit</h2><div class="card-body"><dl class="info-grid">
+    <div><dt>Requested by</dt><dd>@i.RequestedBy, @Show.Time(i.RequestedUtc)</dd></div><div><dt>Preferred</dt><dd>@Show.Date(i.PreferredDate), @i.PreferredSlot.Label().ToLowerInvariant()</dd></div>
+    <div><dt>Arranged for</dt><dd>@(i.ScheduledDate is { } d ? $"{Show.Date(d)}, {i.ScheduledSlot!.Value.Label().ToLowerInvariant()}" : "Not arranged yet")</dd></div><div><dt>Engineer</dt><dd>@(i.Engineer?.FullName ?? "Not assigned yet")</dd></div></dl>
+    @if (i.Status == InspectionStatus.Cancelled) { <p class="mt-1 mb-0">Cancelled by @i.DecidedBy: @i.Reason</p> }
+    @if (i.ClientNote != null) { <p class="chat-text mt-1"><strong>@(i.VisitNo > 1 ? "What was corrected:" : "Note:")</strong> @i.ClientNote</p> }
+    @if (evidence.Count > 0) { <partial name="_InspectionFiles" model="(evidence, root)" /> }</div></div>
+@if (arrange)
+{
+    <div class="card"><h2 class="card-header h5">@(i.Status == InspectionStatus.Requested ? "Arrange the visit" : "Change the visit")</h2><form method="post" action="@url/schedule" class="card-body filter-row align-items-end">@Html.AntiForgeryToken()
+        <div><label class="form-label" for="v-date">Date</label><input id="v-date" name="date" type="date" min="@Model.Today" value="@((i.ScheduledDate ?? i.PreferredDate)?.ToString("yyyy-MM-dd"))" class="form-control" required /></div>
+        <div><label class="form-label" for="v-slot">Time</label><select id="v-slot" name="slot" class="form-select">@foreach (var v in Enum.GetValues<VisitSlot>()) { <option value="@v" selected="@(v == (i.ScheduledSlot ?? i.PreferredSlot))">@v.Label()</option> }</select></div>
+        <div><label class="form-label" for="v-eng">Engineer</label><select id="v-eng" name="engineerId" class="form-select" required><option value="">Choose</option>@foreach (var e in Model.Engineers) { <option value="@e.Id" selected="@(e.Id == i.EngineerId)">@e.FullName</option> }</select></div>
+        <button class="btn btn-@(i.Status == InspectionStatus.Requested ? "primary" : "outline-primary")">Save visit</button></form></div>
+}
+@if (Model.CanRecord)
+{
+    <form method="post" action="@url/findings" enctype="multipart/form-data" class="card"><h2 class="card-header h5">Findings</h2><div class="card-body">@Html.AntiForgeryToken()
+        <p class="text-muted">The checklist supports the approved structural drawings, specifications and code. It does not replace them.</p>
+        <div class="field-grid"><label>Inspected on<input name="InspectedOn" type="date" max="@Model.Today" value="@((i.InspectedOn ?? DateOnly.Parse(Model.Today)).ToString("yyyy-MM-dd"))" class="form-control" /></label>
+            <label>Drawing used at the site<select name="DrawingId" class="form-select"><option value="">Choose</option>
+                @foreach (var d in Model.Drawings) { var old = Model.Drawings.Any(x => x.Title == d.Title && x.Version > d.Version); <option value="@d.Id" selected="@(d.Id == i.DrawingId)">@d.Title, version @d.Version@(old ? " (superseded)" : "")</option> }</select></label></div>
+        <div class="mt-1">
+        @for (var n = 0; n < i.Checks.Count; n++)
+        {
+            var c = i.Checks[n];
+            <div class="check-row"><input type="hidden" name="Checks[@n].Id" value="@c.Id" /><strong>@c.Text</strong>
+                <select name="Checks[@n].Result" class="form-select" aria-label="Result: @c.Text">@foreach (var x in Enum.GetValues<CheckResult>()) { <option value="@x" selected="@(x == c.Result)">@x.Label()</option> }</select>
+                <input name="Checks[@n].Remark" value="@c.Remark" class="form-control" maxlength="1000" placeholder="Remark" aria-label="Remark: @c.Text" /></div>
+        }</div>
+        <label class="form-label mt-1" for="obs">Observations (needed for Hold and Re-inspection)</label><textarea id="obs" name="Observations" class="form-control" rows="3" maxlength="4000">@i.Observations</textarea>
+        <div class="field-grid"><label>Who must correct it<input name="ResponsibleParty" value="@i.ResponsibleParty" class="form-control" maxlength="200" placeholder="For example, the contractor" /></label>
+            <label>Correct before<input name="CorrectionDue" type="date" value="@(i.CorrectionDue?.ToString("yyyy-MM-dd"))" class="form-control" /></label>
+            <label>Site photos (JPG or PNG)<input name="photos" type="file" class="form-control" multiple accept=".jpg,.jpeg,.png" /></label></div>
+        @if (photos.Count > 0) { <div class="mt-1"><partial name="_InspectionFiles" model="(photos, root)" /></div> }
+    </div><div class="card-footer d-flex flex-wrap gap-50">
+        <button class="btn btn-outline-primary">Save for now</button>
+        <button class="btn btn-success" name="decision" value="Released">Pass and release</button>
+        <button class="btn btn-warning" name="decision" value="Reinspection">Re-inspection</button>
+        <button class="btn btn-danger" name="decision" value="Hold">Hold work</button>
+        <div class="w-100 small text-muted">A decision is final and the customer is told at once. A later change needs a new visit.</div></div></form>
+}
+@if (i.HasDecision) { <div class="card"><h2 class="card-header h5">Result</h2><div class="card-body"><partial name="_InspectionResult" model="Model" /></div></div> }
+@if (i.IsOpen && (arrange || Model.Customer))
+{
+    <details class="card"><summary class="card-body text-danger">Cancel this visit</summary><form method="post" action="@url/cancel" class="card-body pt-0 filter-row">@Html.AntiForgeryToken()
+        <input name="reason" class="form-control" maxlength="1000" placeholder="Reason" aria-label="Reason" required /><button class="btn btn-danger">Cancel visit</button></form></details>
+}

@@ -1,0 +1,14 @@
+@model int
+@{
+    Layout = "_AuthLayout";
+    var (title, text) = Model switch
+    {
+        404 => ("Page not found", "It does not exist, or it is not yours to see."),
+        400 => ("The form could not be read", "The page may have been open too long. Go back, refresh and try again."),
+        429 => ("Too many tries", "Wait five minutes and try again."),
+        413 => ("The file is too large", "Choose a smaller file."),
+        _ => ("Something went wrong", "The problem was recorded. Please try again.")
+    };
+    ViewData["Title"] = title;
+}
+<h1 class="h4">@title</h1><p>@text</p><a class="btn btn-primary" href="/">Go to the start page</a>

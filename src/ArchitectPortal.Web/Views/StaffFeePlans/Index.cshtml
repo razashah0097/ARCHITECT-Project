@@ -1,0 +1,13 @@
+@model List<FeePlan>
+@{ ViewData["Title"] = "Fee plans"; }
+<div class="page-head"><h1 class="h4">Fee plans</h1><a class="btn btn-primary" href="/staff/fee-plans/new"><i data-feather="plus"></i> New plan</a></div>
+<div class="card"><div class="table-responsive"><table class="table mb-0"><thead><tr><th>Plan</th><th>Project</th><th>Plot size</th><th class="text-end">Rate / sq ft</th><th class="text-end">Minimum</th><th>Charged on</th><th>Effective</th><th>Status</th></tr></thead><tbody>
+    @foreach (var p in Model)
+    {
+        <tr><td><a href="/staff/fee-plans/@p.PlanId"><strong>@p.PlanId</strong></a></td><td>@(p.ProjectId ?? "All projects")</td><td>@p.PlotSize</td>
+            <td class="text-end">@p.RatePerSqft.ToString("#,0.##")</td><td class="text-end">@Show.Money(p.MinAmount)</td>
+            <td>@p.ChargeBasis.Label()@(p.AreaPercent != 100 ? $", {p.AreaPercent:0.##}%" : "")</td><td class="text-nowrap">@Show.Date(p.EffectiveFrom) – @(p.EffectiveTo == null ? "open" : Show.Date(p.EffectiveTo))</td>
+            <td><span class="badge rounded-pill badge-light-@(p.Active ? "success" : "secondary")">@(p.Active ? "Active" : "Inactive")</span></td></tr>
+    }
+    @if (Model.Count == 0) { <tr><td colspan="8" class="text-muted py-2">No fee plans yet. Challans need one for each plot size.</td></tr> }
+</tbody></table></div></div>

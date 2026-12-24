@@ -1,0 +1,33 @@
+@model ChallanPrintPage
+@{ Layout = null; ViewData["Title"] = "Challan " + Model.Challan.ChallanNo; var c = Model.Challan; var r = c.Request!; var o = Show.Options; }
+<!DOCTYPE html>
+<html lang="en"><head><partial name="_Head" /></head>
+<body class="print-body">
+<div class="print-tools"><a class="btn btn-outline-secondary" href="@Model.BackUrl">Back</a> <button class="btn btn-primary" data-print>Print</button></div>
+@if (o.BankAccountNumber.Length == 0) { <div class="alert alert-warning print-tools">The bank account is not set up yet. Ask the administrator to fill in the bank details before handing this out.</div> }
+<div class="challan-sheet">
+    @foreach (var copy in new[] { "Bank copy", "Department copy", "Customer copy" })
+    {
+        <section class="challan">
+            <header><strong>@o.DepartmentName</strong><div>Payment challan</div><em>@copy</em></header>
+            <dl class="facts">
+                <dt>Challan no.</dt><dd><strong>@c.ChallanNo</strong></dd>
+                <dt>Request no.</dt><dd>@r.RequestNo</dd>
+                <dt>Issue date</dt><dd>@Show.Date(c.IssueDate)</dd>
+                <dt>Due date</dt><dd><strong>@Show.Date(c.DueDate)</strong></dd>
+                <dt>Customer</dt><dd>@r.CustomerName</dd>
+                <dt>CNIC</dt><dd>@PlotIdentity.FormatCnic(r.Cnic)</dd>
+                <dt>Plot</dt><dd>@r.PlotNo</dd>
+                <dt>Block</dt><dd>@r.Block</dd>
+                <dt>Project</dt><dd>@r.ProjectName</dd>
+                <dt>Status</dt><dd>@Show.Badge(c.Status)</dd>
+            </dl>
+            <div class="challan-fee"><span>Architectural fee</span><strong>@Show.Money(c.Amount)</strong></div>
+            <p class="small">@Show.Area(c.ChargeableAreaSqft) at @Show.Options.Currency @c.RatePerSqft.ToString("#,0.##") per sq ft@(c.Amount > Math.Round(c.ChargeableAreaSqft * c.RatePerSqft, 0, MidpointRounding.AwayFromZero) ? ". The minimum charge applies." : "")</p>
+            @if (o.BankAccountNumber.Length > 0) { <p class="small">Deposit in @o.BankName, account "@o.BankAccountTitle", no. @o.BankAccountNumber</p> }
+            <footer><span>Depositor</span><span>Bank stamp</span></footer>
+        </section>
+    }
+</div>
+<script src="~/js/portal.js" asp-append-version="true"></script>
+</body></html>
