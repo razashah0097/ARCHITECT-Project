@@ -188,7 +188,12 @@ public class PortalAccountController : Controller
         return View();
     }
 
+    /// <summary>
+    /// Has no form token check. The token belongs to the signed-in user, but this page also has to work when the
+    /// session is already over. The worst another site could do here is sign somebody out.
+    /// </summary>
     [HttpPost("logout")]
+    [IgnoreAntiforgeryToken]
     public async Task<IActionResult> Logout()
     {
         await HttpContext.SignOutAsync(Auth.Customer);
